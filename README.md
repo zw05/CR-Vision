@@ -29,6 +29,66 @@ Each side starts with five elixir, caps at ten and draws from eight cards. Playi
 3. Select **Mark current time**. Select a recording marker to revisit it. Live markers use elapsed stream time and cannot rewind a stream.
 4. **Export JSON** before leaving. The browser keeps markers in memory. The page sends no video or annotations to a server, records no screen footage and never controls a game client.
 
+## Data flow
+
+### What the dashboard exports today
+
+Both paths run locally in the browser. Only **Export JSON** writes a file. The recording and shared screen stay on the device.
+
+```mermaid
+flowchart TD
+    A[Local recording] --> C[Gameplay review]
+    B[Shared window] --> C
+    C --> D[Timestamped manual markers]
+    D -->|Export JSON| E["Review file · annotations"]
+    F[Two scripted bots] --> G[Practice simulation]
+    G --> H[Elixir chart and play log]
+    G -->|Export JSON| I["Practice file · plays"]
+```
+
+For example, a marker can say that the player placed Cannon in the center at 12.4 seconds with five elixir. It leaves out the other cards in hand. That missing context matters when asking what else the player could have done.
+
+### Planned replay analysis and imitation learning
+
+The importer will convert 12.4 seconds to `t_ms = 12400`. Before training, each marker needs a verified view of the game just before the action. The observed action is the prediction target. Only information visible before that action goes into the model.
+
+```mermaid
+flowchart TD
+    A[Review JSON and match ID] --> B[Validate and normalize markers]
+    B --> C{Training use approved?}
+    C -->|No or unknown| D[Exclude from training]
+    C -->|Yes| E[Split by match before making clips]
+    E --> F[Pair markers with pre-play observations]
+    F -->|Missing context| G[Flag for review]
+    F -->|Training split| H[Fit snapshot model]
+    F -->|Training split| I[Fit model with action history]
+    H --> J[Compare on the same held-out matches]
+    I --> J
+    F -->|Test split| J
+```
+
+The comparison tests whether memory improves card choice, timing and placement. Report each measure only when the replay contains reliable labels.
+
+### Planned self-play and model viewer
+
+Practice matches have their own rules and card names. Keep their logs separate from human examples. An imitation model can initialize a practice agent only after its observations and actions have a tested mapping.
+
+```mermaid
+flowchart TD
+    A[Practice simulator] -->|Visible state and legal moves| B[Learning agent]
+    B -->|Chosen move| A
+    C[Frozen opponent] -->|Opponent move| A
+    A -->|Transitions and rewards| D[PPO training updates]
+    D -->|Updated policy| B
+    D -->|Save weights| E[Model checkpoints]
+    E -->|Earlier version| C
+    E -->|Selected models| F[Exhibition match]
+    F -->|Ordered events| G[FastAPI stream]
+    G --> H[React match viewer]
+```
+
+The viewer will replay the same opening with two saved models. Training can continue independently while the viewer shows each decision and its outcome.
+
 ## Dataset and attribution
 
 CR-Vision references [wty-yy’s Clash Royale Replay Dataset](https://github.com/wty-yy/Clash-Royale-Replay-Dataset/tree/master/fast_hog_2.6) for the 2.6 Hog Cycle study. The [maintainer’s usage note](https://github.com/wty-yy/Clash-Royale-Replay-Dataset/issues/2#issuecomment-7938935497) credits gameplay creators including OYASSU and lan77 and describes these features as shared for personal or academic research reference only. The note does not explicitly grant permission to train on or redistribute the Hog files.
