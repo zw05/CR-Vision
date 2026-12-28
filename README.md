@@ -29,9 +29,15 @@ Each side starts with five elixir, caps at ten and draws from eight cards. Playi
 3. Select **Mark current time**. Select a recording marker to revisit it. Live markers use elapsed stream time and cannot rewind a stream.
 4. **Export JSON** before leaving. The browser keeps markers in memory. The page sends no video or annotations to a server, records no screen footage and never controls a game client.
 
+## Dataset and attribution
+
+CR-Vision references [wty-yy’s Clash Royale Replay Dataset](https://github.com/wty-yy/Clash-Royale-Replay-Dataset/tree/master/fast_hog_2.6) for the 2.6 Hog Cycle study. The [maintainer’s usage note](https://github.com/wty-yy/Clash-Royale-Replay-Dataset/issues/2#issuecomment-7938935497) credits gameplay creators including OYASSU and lan77 and describes these features as shared for personal or academic research reference only. The note does not explicitly grant permission to train on or redistribute the Hog files.
+
+Related work · [KataCR](https://github.com/wty-yy/KataCR) · [Research paper](https://arxiv.org/abs/2504.04783)
+
 ## Research plan
 
-Start with existing research datasets. The [KataCR replay collection](https://github.com/wty-yy/Clash-Royale-Replay-Dataset) includes a `fast_hog_2.6` directory. Verify usage rights, format, game version, player perspective and label quality before importing anything. Keep raw recordings, personal identifiers and credentials outside this public repository.
+Verify usage rights, format, game version, player perspective and label quality before importing data. Keep raw recordings, personal identifiers and credentials outside this public repository.
 
 - **Audit the data.** Check a small sample by hand before automating label extraction. Preserve documented skill groups separately. Keep missing ranks unknown. Split by source match, and by player where possible, before generating clips.
 - **Predict human decisions.** Start with a legal-card frequency baseline. Train a PyTorch imitation model on the visible hand, elixir, next draw, clock and board. Add recent actions and compare on the same held-out games. Score card choice, timing and placement separately. Include waits so the model can learn to hold elixir.
