@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CR-Vision · Match room</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1019;--card:#121b28;--line:#283444;--dim:#a0b1c7;--blue:#68e1fb;--red:#ff997f;--green:#b3f477;--violet:#c69bff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#f3f7ff;font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1280px;margin:auto;padding:0 4% 32px}
+header,.row,.controls,nav,.entry,.score{display:flex;align-items:center;gap:10px}
+header{height:76px;border-bottom:1px solid var(--line)}
+header strong{font-size:21px;letter-spacing:-.8px}
+small,.eyebrow,footer{font-size:13px;color:var(--dim)}
+.eyebrow,time,#clock,.tag{font:600 12px/1.5 Consolas,monospace;letter-spacing:.07em;text-transform:uppercase}
+.end{margin-left:auto}
+h1{font-size:clamp(27px,3.4vw,39px);letter-spacing:-1.4px;line-height:1.14;margin:0 0 7px}
+p{margin:0;color:var(--dim)}
+h2{font-size:16px;margin:0;letter-spacing:-.3px}
+.title{margin:27px 0 22px;justify-content:space-between;flex-wrap:wrap}
+button,select,input{font:inherit;color:inherit;background:#1c2737;border:1px solid #334358;border-radius:8px;padding:9px 13px;min-height:38px;max-width:100%;font-size:14px}
+button,select{cursor:pointer}
+button:hover:not(:disabled),select:hover{background:#314054}
+button:disabled{cursor:default;opacity:.5}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--green)}
+nav{gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px}
+nav button{background:transparent;border-color:transparent;color:var(--dim);font-weight:600}
+nav [aria-pressed=true],.primary{background:var(--green);color:#152511;font-weight:650}
+nav button[aria-pressed=true]:hover:not(:disabled),.primary:hover:not(:disabled){background:#d3ffa9}
+.layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(318px,1fr);gap:18px;align-items:start}
+.panel{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card);min-width:0}
+.pad{padding:18px 20px}
+.stack{display:grid;gap:18px;min-width:0}
+.score{padding:13px 20px;justify-content:space-between}
+.score>div{width:34%}
+.score strong{font-size:17px;font-variant-numeric:tabular-nums}
+.score span{color:var(--dim);font-size:13px}
+.score b{font-size:14px}
+.blue{color:var(--blue)}.red{color:var(--red)}
+.bar{height:5px;border-radius:4px;background:#293548;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:currentColor}
+.red i{margin-left:auto}
+#clock{font-size:23px;letter-spacing:0}
+canvas,video{width:100%;display:block}
+#board{background:#0a1822;aspect-ratio:16/9}
+.controls{padding:12px 16px;flex-wrap:wrap;border-top:1px solid var(--line)}
+.tag{color:var(--green);display:inline-flex;align-items:center;gap:8px}
+.tag:before{content:"";background:currentColor;height:7px;width:7px;border-radius:50%}
+#toggle{width:92px}
+#energy{height:12px;border-radius:5px;background:#273143;margin:12px 0 20px;position:relative;overflow:hidden}
+#energy i{display:block;height:100%;background:linear-gradient(90deg,#925de8,#dcafff)}
+#energy:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to right,transparent 0 calc(10% - 3px),var(--card) calc(10% - 3px) 10%)}
+#hand{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:9px 0 13px}
+.tile{background:linear-gradient(#24394b,#192536);border:1px solid #3a5267;border-radius:9px;text-align:center;display:grid;justify-items:center;padding:6px 0;font-size:12px;font-weight:600}
+.tile span{font:600 12px Consolas,monospace;color:var(--violet)}
+.tile svg{width:32px;height:32px;margin:3px auto;stroke:var(--blue);stroke-width:2;stroke-linejoin:round;fill:none}
+.lock{opacity:.52}
+#feed,#notes{overflow:auto;max-height:276px;margin-top:12px}
+.entry{border-top:1px solid var(--line);padding:10px 0;font-size:14px;gap:9px}
+time{color:var(--dim);letter-spacing:0}
+#history{height:90px;margin-top:12px}
+footer{margin:18px 0}
+#review video{height:clamp(320px,60vh,670px);background:#05080d;object-fit:contain}
+label{display:grid;gap:4px;color:var(--dim);font-size:13px}
+label>*{color:white}
+#review .pad{display:grid;gap:12px}
+#notes button{text-align:left;flex:1;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.stack{gap:14px}.title{margin:20px 0}header{height:60px}.score{padding:10px}.controls{gap:6px;padding:10px}.score b,.score span{font-size:12px}.score strong{font-size:15px}.pad{padding:16px}.controls button,.controls select{padding:7px 10px}.tag{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><path d="M3 18 12 5H32L24 12H15L11 18L15 24H24L32 31H12Z" fill="#b3f477"/><path d="M17 18 32 14 26 22Z" fill="#68e1fb"/></svg>
+<strong>CR-Vision</strong><span class="end eyebrow">Match room &nbsp; / &nbsp; 01</span>
+</header>
+<div class="row title">
+<div><h1 id="title">Live simulation</h1><p id="caption">Two scripted opponents · Original practice arena</p></div>
+<nav aria-label="Source"><button id="simTab" aria-pressed="true">Simulation</button><button id="videoTab" aria-pressed="false">Gameplay review</button></nav>
+</div>
+<section class="layout" id="sim">
+<div class="stack">
+<div class="panel">
+<div class="score">
+<div class="blue"><div class="row"><b>Azure</b><strong class="end" id="hp0"></strong></div><div class="bar"><i id="bar0"></i></div></div>
+<div style="text-align:center;width:auto"><div id="clock"></div><small id="phase"></small></div>
+<div class="red"><div class="row"><strong id="hp1"></strong><b class="end">Ember</b></div><div class="bar"><i id="bar1"></i></div></div>
+</div>
+<canvas width="1280" height="720" id="board" aria-label="Top and bottom routes between Azure and Ember bases"></canvas>
+<div class="controls">
+<button id="toggle" class="primary">Pause</button><button id="restart">Restart</button>
+<select id="speed" aria-label="Playback speed"><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
+<span id="status" class="tag end" role="status">Live</span>
+</div>
+</div>
+<div class="panel pad">
+<div class="row"><h2>Elixir history</h2><small class="end blue">● Azure</small><small class="red">● Ember</small></div>
+<canvas width="1100" height="155" id="history" aria-label="Both players' actual elixir over the last 30 simulated seconds"></canvas>
+<small>Last 30 seconds · Spectator view</small>
+</div>
+</div>
+<div class="stack">
+<div class="panel pad">
+<div class="row"><h2>Hand & cycle</h2><select class="end" id="team" aria-label="Inspect player"><option value="0">Azure</option><option value="1">Ember</option></select></div>
+<div class="row" style="margin-top:14px"><span class="eyebrow">Elixir</span><strong class="end" id="amount" style="color:var(--violet)"></strong></div>
+<div id="energy"><i id="charge"></i></div>
+<span class="eyebrow">Current hand</span><div id="hand"></div>
+<div class="row"><small>Next draw</small><strong id="next" class="end"></strong></div>
+</div>
+<div class="panel pad">
+<div class="row"><h2>Play log</h2><button class="end" id="export">Export JSON</button></div>
+<div id="feed"></div>
+</div>
+</div>
+</section>
+<section id="review" class="layout" hidden>
+<div class="panel">
+<video id="video" controls playsinline muted></video>
+<div class="controls"><button class="primary" id="open">Open video</button><input type="file" id="file" accept="video/*" hidden>
+<button id="share">Watch live screen</button><button id="stop" hidden>Stop sharing</button></div>
+<p id="hint" class="pad" role="status">Choose a recording or share a window showing gameplay. No footage is uploaded.</p>
+</div>
+<div class="panel pad">
+<h2>Mark a decision</h2>
+<label>Skill group<select id="skill"><option>Unknown</option><option>Casual</option><option>Competitive</option><option>Professional</option></select></label>
+<label>Player<select id="player"><option>Player</option><option>Opponent</option></select></label>
+<label>Card or action<input id="action" list="cards" placeholder="Card name or wait" maxlength="70"></label>
+<datalist id="cards"></datalist>
+<div class="row"><label>Placement<select id="lane"><option>Unknown</option><option>Left</option><option>Center</option><option>Right</option></select></label>
+<label>Elixir before play<input id="cost" type="number" min="0" max="10" step="any" placeholder="Unknown" style="width:100%"></label></div>
+<button id="mark" class="primary" disabled>Mark current time</button>
+<div class="row"><h2>Annotations</h2><button id="save" class="end" disabled>Export JSON</button></div>
+<small id="noteHint">Select a recording marker to jump back to it. Export before closing the page.</small>
+<div id="notes"></div></div>
+</section>
+<footer id="foot">Practice rules · Four cards in hand, eight in rotation. Dim cards cost more elixir than the player has. Neither bot is trained.</footer>
+</main>
+<script id="engine">
+"use strict";
+// Independent practice rules. The queue begins after the four visible slots.
+const deck = [
+  // name, cost, health, speed, range, damage, attack interval, symbol
+  ["Dash", 2, 45, 8, 3, 14, .7, "M5 7l8 9-8 9 13-9z M17 7l8 9-8 9"],
+  ["Anchor", 4, 185, 2, 4, 23, 1, "M16 3l11 5v9l-11 12L5 17V8z M16 8v14"],
+  ["Prism", 3, 51, 4, 18, 22, 1.2, "M16 3L3 25h26z M16 12l-5 9h10z"],
+  ["Spark", 1, 20, 9, 3, 8, .5, "M17 3L6 18h9l-1 11 12-16h-9z"],
+  ["Pulse", 3, 68, 4, 10, 12, .65, "M2 16h7l4-10 6 20 4-10h7"],
+  ["Nova", 4, 0, 0, 0, 65, 0, "M16 2l3 10 10 4-10 3-3 11-4-11L2 16l10-4z"],
+  ["Spire", 3, 108, 0, 20, 24, .95, "M4 26h24L21 5H11z M12 20h8M14 14h4"],
+  ["Wing", 2, 37, 7, 8, 16, 1, "M3 7l12 7L29 6l-5 13-8 7-8-7z"]
+].map(([name,cost,hp,speed,range,damage,period,icon])=>({name,cost,hp,speed,range,damage,period,icon}));
+function start(){
+  return {tick:0,events:[],units:[],effects:[],history:[[5,5]],result:"",
+    players:[[0,1,2,3,4,5,6,7],[2,7,0,6,1,3,5,4]].map((order,i)=>({
+      name:i?"Ember":"Azure",hp:750,elixir:5,hand:order.slice(0,4),queue:order.slice(4),ready:5+i*7
+    }))};
+}
+function decide(s,side){
+  const p=s.players[side], foes=s.units.filter(u=>u.side!==side);
+  const threats=[0,1].map(lane=>foes.filter(u=>u.lane===lane && (side?u.x:100-u.x)>45).length);
+  const urgent=threats[0]+threats[1]>0;
+  const lane=urgent?Number(threats[1]>threats[0]):(side?Math.floor(s.tick/170)%2:s.events.length%2);
+  const available=p.hand.filter(id=>deck[id].cost<=p.elixir && (id!==5 || threats[lane]) && (id!==6 || urgent));
+  if(!available.length || (!urgent && p.elixir<3)) return;
+  const priority=urgent?[5,6,2,4,1,7,0,3]:side?[0,7,1,4,3,2]:[1,2,4,7,0,3];
+  return {id:priority.find(id=>available.includes(id)),lane};
+}
+function play(s,side,{id,lane}){
+  const p=s.players[side], card=deck[id], slot=p.hand.indexOf(id);
+  if(slot<0 || card.cost>p.elixir || ![0,1].includes(lane)) throw Error("Illegal play");
+  const before=p.elixir;
+  p.elixir-=card.cost;
+  p.hand[slot]=p.queue.shift();
+  p.queue.push(id);
+  s.events.push({seconds:s.tick/10,player:p.name,card:card.name,route:lane?"South":"North",cost:card.cost,before:+before.toFixed(2),after:+p.elixir.toFixed(2)});
+  if(id===5){
+    const x=side?72:28;
+    for(const u of s.units) if(u.side!==side && u.lane===lane && Math.abs(u.x-x)<=28) u.hp-=card.damage;
+    s.effects.push({side,lane,x,end:s.tick+6});
+  }else{
+    const x=id===6?18:0;
+    s.units.push({side,id,lane,x:side?100-x:x,hp:card.hp,ready:0,expiry:id===6?s.tick+160:Infinity});
+  }
+  p.ready=s.tick+20;
+}
+function step(s){
+  if(s.result) return;
+  s.tick++;
+  for(const p of s.players) p.elixir=Math.min(10,p.elixir+(s.tick<=600?1:2)/28);
+  // Select both actions before either player sees the other's move.
+  const moves=s.players.map((p,i)=>s.tick>=p.ready && decide(s,i));
+  moves.forEach((m,i)=>{if(m)play(s,i,m)});
+  s.effects=s.effects.filter(e=>e.end>s.tick);
+  s.units=s.units.filter(u=>u.hp>0 && u.expiry>s.tick);
+  const updates=[];
+  for(const u of s.units){
+    const card=deck[u.id],dest=u.side?0:100;
+    let distance=Math.abs(dest-u.x),target=s.players[1-u.side],x=dest;
+    for(const other of s.units){
+      if(other.side===u.side || other.lane!==u.lane) continue;
+      const d=Math.abs(other.x-u.x);
+      if(d<distance){distance=d;target=other;x=other.x}
+    }
+    if(distance>card.range) updates.push(()=>u.x+=(u.side?-1:1)*card.speed/10);
+    else if(s.tick>=u.ready){
+      updates.push(()=>target.hp-=card.damage);
+      u.ready=s.tick+Math.round(card.period*10);
+      s.effects.push({side:u.side,lane:u.lane,x:u.x,to:x,end:s.tick+3});
+    }
+  }
+  updates.forEach(f=>f());
+  s.units=s.units.filter(u=>u.hp>0);
+  for(const p of s.players) p.hp=Math.max(p.hp,0);
+  if(s.tick%5===0)s.history.push(s.players.map(p=>p.elixir));
+  const [a,b]=s.players;
+  if(!a.hp || !b.hp || s.tick>=900) s.result=a.hp===b.hp?"Draw":(a.hp>b.hp?a.name:b.name)+" wins";
+}
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const colors=["#68e1fb","#ff997f"];
+const clock=t=>Math.floor(t/60)+":"+String(Math.floor(t%60)).padStart(2,"0");
+const ctx=$("board").getContext("2d"), graph=$("history").getContext("2d");
+const map=document.createElement("canvas");
+map.width=1280;map.height=720;
+const bg=map.getContext("2d");
+bg.scale(2,2); ctx.scale(2,2);
+function line(c,x,y,to,b,color,w){
+  c.beginPath();c.moveTo(x,y);c.lineTo(to,b);c.strokeStyle=color;c.lineWidth=w;c.stroke();
+}
+function ring(c,x,y,r,color,n=6,fill="#101e2c"){
+  c.beginPath();
+  for(let i=0;i<n;i++)c.lineTo(x+r*Math.cos(i*2*Math.PI/n),y+r*Math.sin(i*2*Math.PI/n));
+  c.closePath();c.fillStyle=fill;c.fill();c.strokeStyle=color;c.lineWidth=1.5;c.stroke();
+}
+const tint=bg.createLinearGradient(0,0,640,120);
+tint.addColorStop(0,"#113546");tint.addColorStop(.52,"#112130");tint.addColorStop(1,"#392831");
+bg.fillStyle=tint;bg.fillRect(0,0,640,360);
+for(let x=8;x<640;x+=16)for(let y=4;y<360;y+=16){bg.fillStyle="#a4cccc25";bg.fillRect(x,y,1.4,1.4)}
+bg.setLineDash([3,5]);line(bg,320,0,320,360,"#7997aa66",1);bg.setLineDash([]);
+bg.textAlign="center";bg.font="bold 10px monospace";
+for(const y of [92,268]){
+  bg.fillStyle="#89a2b8";bg.fillText(y===92?"N O R T H":"S O U T H",320,y===92?33:333);
+  for(const [w,color] of [[55,"#395364"],[53,"#101e2b"],[45,"#1d3344"]]){
+    line(bg,68,y,572,y,color,w);
+  }
+  for(let x=110;x<=530;x+=42){
+    const dx=x>320?-5:5;
+    line(bg,x,y-6,x+dx,y,"#365165",2);line(bg,x,y+6,x+dx,y,"#365165",2);
+  }
+  for(const [i,x] of [60,580].entries()){
+    line(bg,x,180,x,y,colors[i]+"66",3);
+    ring(bg,x,y,16,colors[i],4);
+    ring(bg,x,y,6,colors[i],4,colors[i]);
+  }
+}
+for(let x=140;x<520;x+=36){
+  const rad=7+Math.sin(x)*4;
+  ring(bg,x,180+Math.sin(x/8)*13,rad,"#3a5267",6,"#253a4a");
+}
+const icons=deck.map(c=>new Path2D(c.icon));
+function paint(s){
+  ctx.drawImage(map,0,0,640,360);
+  const pos=x=>74+4.92*x, route=l=>l?268:92;
+  for(const [i,p] of s.players.entries()){
+    const x=i?580:60,color=colors[i];
+    ring(ctx,x,180,37,color,6,"#132334");
+    ring(ctx,x,180,28,color+"bb",6,color+"22");
+    ring(ctx,x,180,8+10*p.hp/750,color,6,color);
+    ring(ctx,x,180,6,"#112338",6,"#112338");
+  }
+  const stacks=new Map();
+  for(const u of s.units){
+    const x=pos(u.x),key=u.lane+":"+Math.round(x/28),n=stacks.get(key)||0;
+    stacks.set(key,n+1);
+    const y=route(u.lane)+[0,24,-24,44,-44][n%5], color=colors[u.side];
+    ring(ctx,x,y,16,color,8,"#0d1724");
+    ctx.save();ctx.translate(x-10,y-10);ctx.scale(.63,.63);ctx.lineWidth=2.6;ctx.strokeStyle=color;ctx.stroke(icons[u.id]);ctx.restore();
+    line(ctx,x-12,y-20,x+12,y-20,"#0b111b",4);
+    line(ctx,x-12,y-20,x-12+24*u.hp/deck[u.id].hp,y-20,color,3);
+  }
+  for(const f of s.effects){
+    const y=route(f.lane);
+    if(f.to===undefined)ring(ctx,pos(f.x),y,18+(6-f.end+s.tick)*7,colors[f.side],24,colors[f.side]+"22");
+    else line(ctx,pos(f.x),y,pos(f.to),y,"#fff4bd",2);
+  }
+  ctx.fillStyle="#0a1724";ctx.fillRect(248,163,144,34);
+  ctx.font="bold 13px monospace";ctx.textAlign="center";ctx.fillStyle="#e3edf8";
+  ctx.fillText(s.result||"PRACTICE  /  01",320,185);
+}
+function chart(s){
+  const w=$("history").clientWidth;
+  if(!w)return;
+  $("history").width=w*2;$("history").height=180;graph.scale(2,2);
+  graph.font="11px monospace";graph.fillStyle="#97abc1";
+  for(const n of [0,5,10]){
+    const y=80-7*n;
+    graph.fillText(n,0,y+4);line(graph,21,y,w,y,"#304255",1);
+  }
+  const last=s.history.slice(-61);
+  colors.forEach((color,i)=>{
+    graph.beginPath();
+    last.forEach((values,k)=>graph.lineTo(22+(w-25)*(61-last.length+k)/60,80-7*values[i]));
+    graph.lineWidth=2;graph.strokeStyle=color;graph.stroke();
+  });
+}
+let game=start(), running=true, previous=0,acc=0,handKey="",feedCount=-1;
+function render(){
+  const s=game,p=s.players[+$("team").value];
+  paint(s);
+  $("clock").textContent=clock(Math.ceil(90-s.tick/10));
+  $("phase").textContent=(s.tick>=600?"2×":"1×")+" elixir";
+  s.players.forEach((a,i)=>{
+    $("hp"+i).textContent=a.hp;
+    $("bar"+i).style.width=a.hp/7.5+"%";
+  });
+  $("charge").style.width=p.elixir*10+"%";
+  $("amount").textContent=p.elixir.toFixed(1)+" / 10";
+  const key=[p.name,...p.hand,Math.floor(p.elixir)].join(",");
+  if(key!==handKey){
+    $("hand").innerHTML=p.hand.map(id=>{
+      const c=deck[id];
+      return '<div class="tile '+(c.cost>p.elixir?"lock":"")+'"><span>'+c.cost+'</span><svg viewBox="0 0 32 32"><path d="'+c.icon+'"/></svg>'+c.name+'</div>';
+    }).join("");
+    $("next").textContent=deck[p.queue[0]].name;
+    handKey=key;
+  }
+  if(s.events.length!==feedCount){
+    feedCount=s.events.length;
+    $("feed").innerHTML=s.events.slice().reverse().map(e=>
+      '<div class="entry"><time>'+clock(e.seconds)+'</time><b class="'+(e.player==="Azure"?"blue":"red")+'">'+e.player+'</b>'+e.card+'<small class="end">'+e.route+' · −'+e.cost+'</small></div>'
+    ).join("")||"<small>Waiting for the first play…</small>";
+  }
+  $("status").textContent=s.result||(running?"Live":"Paused");
+  $("toggle").textContent=s.result?"Replay":running?"Pause":"Play";
+  chart(s);
+}
+function reset(){game=start();feedCount=-1;handKey="";running=true;acc=0;render()}
+$("toggle").onclick=()=>{if(game.result)return reset();running=!running;render()};
+$("restart").onclick=reset;
+$("team").onchange=render;
+window.addEventListener("resize",render);
+function frame(t){
+  if(running&&!$("sim").hidden){
+    acc+=Math.min(200,t-previous)*Number($("speed").value);
+    if(acc>=100){
+      while(acc>=100){step(game);acc-=100}
+      if(game.result)running=false;
+      render();
+    }
+  }
+  previous=t;
+  requestAnimationFrame(frame);
+}
+render();requestAnimationFrame(frame);
+function download(data,name){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+  a.download="CR-Vision-"+name+".json";a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+$("export").onclick=()=>download({source:"scripted-practice-v1",seconds:game.tick/10,result:game.result||null,plays:game.events},"practice");
+const video=$("video");
+let notes=[],source="",dirty=false,stream=null,videoURL="";
+for(const name of ["Hog Rider","Musketeer","Cannon","Fireball","The Log","Ice Golem","Ice Spirit","Skeletons","Wait"]){
+  const opt=document.createElement("option");opt.value=name;$("cards").append(opt);
+}
+function release(){
+  if(stream)stream.getTracks().forEach(track=>track.stop());
+  stream=null;
+  if(videoURL)URL.revokeObjectURL(videoURL);
+  videoURL="";
+  video.pause();video.srcObject=null;video.removeAttribute("src");video.load();
+  $("stop").hidden=true;$("mark").disabled=true;
+}
+function switchMode(review){
+  if(!review && stream)stopLive();
+  if(!review)video.pause();
+  $("review").hidden=!review;$("sim").hidden=review;
+  $("videoTab").setAttribute("aria-pressed",String(review));
+  $("simTab").setAttribute("aria-pressed",String(!review));
+  $("title").textContent=review?"Gameplay review":"Live simulation";
+  $("caption").textContent=review?"2.6 Hog Cycle · Manual annotations":"Two scripted opponents · Original practice arena";
+  $("foot").textContent=review?"Local viewing only · No screen recording, automatic detection or game controls.":"Practice rules · Four cards in hand, eight in rotation. Dim cards cost more elixir than the player has. Neither bot is trained.";
+  if(!review)render();
+}
+$("videoTab").onclick=()=>switchMode(true);
+$("simTab").onclick=()=>switchMode(false);
+function showNotes(){
+  $("notes").replaceChildren();
+  $("save").disabled=!notes.length;
+  for(const item of notes.slice().reverse()){
+    const row=document.createElement("div");row.className="entry";
+    const jump=document.createElement("button"),del=document.createElement("button");
+    jump.textContent=clock(item.seconds)+" · "+item.player+" · "+item.action+" · "+item.lane;
+    jump.disabled=source!=="recording";
+    jump.onclick=()=>{video.pause();video.currentTime=item.seconds};
+    del.textContent="×";del.setAttribute("aria-label","Remove "+item.action+" at "+clock(item.seconds));
+    del.onclick=()=>{notes.splice(notes.indexOf(item),1);dirty=notes.length>0;showNotes()};
+    row.append(jump,del);$("notes").append(row);
+  }
+}
+function begin(kind){
+  release();source=kind;notes=[];dirty=false;showNotes();$("skill").value="Unknown";
+}
+const changeOK=()=>!dirty||confirm("Discard unexported annotations and switch sources?");
+$("open").onclick=()=>{if(changeOK())$("file").click()};
+$("file").onchange=()=>{
+  const file=$("file").files[0];if(!file)return;
+  begin("recording");videoURL=URL.createObjectURL(file);video.src=videoURL;
+  $("file").value="";$("hint").textContent="Pause on a decision, enter its details and mark the time.";
+};
+video.onloadedmetadata=()=>{$("mark").disabled=false};
+video.onerror=()=>{if(videoURL)$("hint").textContent="Cannot play this file. Try another browser-supported video."};
+function stopLive(){
+  release();$("hint").textContent="Sharing ended. Your markers are still available to export.";
+}
+$("stop").onclick=stopLive;
+if(!navigator.mediaDevices?.getDisplayMedia){
+  $("share").disabled=true;
+  $("hint").textContent="Open a local video. For live viewing, use a supporting desktop browser on localhost or HTTPS.";
+}
+$("share").onclick=async()=>{
+  if(!changeOK())return;
+  try{
+    const selected=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+    begin("live-screen");stream=selected;video.srcObject=stream;
+    stream.getVideoTracks()[0].onended=()=>{if(stream===selected)stopLive()};
+    $("stop").hidden=false;$("hint").textContent="Live view only. Screen markers use elapsed stream time. No video is stored.";
+    await video.play();
+  }catch{
+    if(stream)$("hint").textContent="Use the video controls to play or stop sharing.";
+    else $("hint").textContent="Sharing did not start. Try again or open a recording.";
+  }
+};
+$("mark").onclick=()=>{
+  if(!$("action").value.trim()){$("action").focus();return}
+  if(!$("cost").reportValidity())return;
+  notes.push({seconds:+video.currentTime.toFixed(3),player:$("player").value,action:$("action").value.trim(),
+    lane:$("lane").value,elixir:$("cost").value===""?null:Number($("cost").value)});
+  dirty=true;showNotes();$("action").value="";$("cost").value="";$("lane").value="Unknown";
+};
+$("save").onclick=()=>{
+  download({source,skill:$("skill").value,annotations:notes.slice().sort((a,b)=>a.seconds-b.seconds)},"annotations");
+  dirty=false;
+};
+$("skill").onchange=()=>{if(notes.length)dirty=true};
+window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=true}});
+window.addEventListener("pagehide",()=>{if(stream)stopLive()});
+</script>
+</body>
+</html>

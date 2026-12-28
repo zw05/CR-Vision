@@ -1,58 +1,55 @@
-# LaneLab
+# CR-Vision
 
-**Can an agent learn when to defend?** An opponent rushes the left lane. You have four energy. Do you spend three on a guard, send a runner down the open right lane for two, or wait?
+CR-Vision studies how players choose **what to play, where to place it and when to wait**. The first research question is whether recent card history helps predict a 2.6 Hog Cycle player's next move better than a single snapshot of the arena.
 
-LaneLab is a reinforcement learning experiment in an original two-lane strategy simulator inspired by Clash Royale. The planned demo will replay the same opening with an untrained agent and a trained one. Pause at the first decision to compare their moves, energy use and damage taken over the next ten seconds.
+**Current status** — The browser dashboard runs an original practice match and supports manual review of recordings or a shared window. Both practice opponents follow scripted rules. Model training, automated video analysis and recommendations are future work.
 
-**Status** — Planning. This repository currently contains the project design and roadmap. The simulator, training code and model checkpoints are still to come.
+## Run the dashboard
 
-## Simulation rules
+Download [index.html](index.html) and open it in a modern browser. The page has no external dependencies. For local screen sharing, use a desktop browser that supports screen capture on localhost.
 
-| Element | First version |
-| --- | --- |
-| Objective | Destroy the opposing base. After 90 seconds, the base with more health wins. Equal health or simultaneous destruction is a draw. |
-| Energy | Start with 4, recover 1 every 2 seconds and hold up to 8. |
-| Units | A runner costs 2, a guard costs 3 and a ranged unit costs 4. Units stay in their assigned lane. |
-| Decisions | Every second, wait or deploy one of the three units in either lane. Both players choose simultaneously. |
-| Visibility | Each player sees the clock, both bases, visible units and their own energy. Enemy energy stays hidden. |
-| Reward | Win +1, draw 0, loss −1. The agent earns no extra points for attacking or defending. |
+```sh
+git clone https://github.com/zw05/CR-Vision.git
+cd CR-Vision
+python -m http.server 8000 --bind 127.0.0.1
+```
 
-## Training and playback
+Open [the local dashboard](http://127.0.0.1:8000/). To check the simulation with Node.js, run `node test.cjs`.
 
-1. **Establish a baseline.** Start with a random opponent and a scripted opponent that rushes one lane.
-2. **Train from experience.** Use Proximal Policy Optimization (PPO) to update a small neural network after batches of decisions. Mask unaffordable moves and always allow waiting.
-3. **Introduce self-play.** Save a checkpoint every 10,000 decisions. Mix scripted matches with games against frozen versions of earlier agents.
-4. **Watch the changes.** Run training without graphics. A separate viewer will load a saved model between exhibition matches so playback can run at human speed while training continues.
+### Simulation
 
-## Data collection
+Watch Azure and Ember play the same 90-second scenario. Switch players to see the hand, next draw and available elixir. Pause, restart, change speed or export the play log as JSON. The chart shows both players' elixir for spectator analysis. Bots choose simultaneously using their own hand, resources and visible threats.
 
-The simulator will generate the training data. No game account or API key is needed for the first experiment. All automated play stays inside LaneLab.
+Each side starts with five elixir, caps at ten and draws from eight cards. Playing one of four available cards moves it to the back of the queue. The practice deck includes ranged units, a stationary defense and an area attack. The two routes, fictional units and compressed clock are independent practice rules. Performance here does not establish skill in Clash Royale.
 
-- **Simulated matches** — Log the seed, rules version, model and opponent IDs, observations, legal moves, actions, rewards and end flags. Store selected decision logs as JSON Lines and match summaries in SQLite.
-- **Recorded games** — Review 10–20 personal recordings. Label the first threat, lane, available energy, response and delay. Translate recurring openings into practice scenarios. Split by source match before creating mirrored variations so a single game cannot appear in both training and testing.
-- **Optional battle summaries** — Use the [Clash Royale API](https://developer.clashroyale.com/) to study decks and results. The public battle log lacks the complete [timeline of card placements](https://discuss.royaleapi.com/t/question-regarding-the-better-replay-interfaces-api/48611).
+### Gameplay review
 
-## How to measure progress
+1. Select **Gameplay review** and open a recording you have permission to analyze. **Watch live screen** also works with a gameplay window you select in the browser. Sharing requires your permission and starts without audio.
+2. Pause a recording at a decision. Label the player, action, placement and visible elixir. Use **Unknown** for missing information. Card suggestions cover the classic 2.6 Hog Cycle deck. Other cards can be typed directly.
+3. Select **Mark current time**. Select a recording marker to revisit it. Live markers use elapsed stream time and cannot rewind a stream.
+4. **Export JSON** before leaving. The browser keeps markers in memory. The page sends no video or annotations to a server, records no screen footage and never controls a game client.
 
-Compare the untrained and final agents on the same 100 unseen starting situations per opponent, split evenly between sides. Test against the random bot, the rush bot and a defensive bot held out of training. Report wins, draws and losses separately for each opponent.
+## Research plan
 
-**First target** — Win at least 60 of 100 games against the rush bot and improve by at least 10 percentage points over the untrained agent. Repeat promising runs with three training seeds. These are experimental targets. No results have been recorded yet.
+Start with existing research datasets. The [KataCR replay collection](https://github.com/wty-yy/Clash-Royale-Replay-Dataset) includes a `fast_hog_2.6` directory. Verify usage rights, format, game version, player perspective and label quality before importing anything. Keep raw recordings, personal identifiers and credentials outside this public repository.
 
-## Eight-week roadmap
+- **Audit the data.** Check a small sample by hand before automating label extraction. Preserve documented skill groups separately. Keep missing ranks unknown. Split by source match, and by player where possible, before generating clips.
+- **Predict human decisions.** Start with a legal-card frequency baseline. Train a PyTorch imitation model on the visible hand, elixir, next draw, clock and board. Add recent actions and compare on the same held-out games. Score card choice, timing and placement separately. Include waits so the model can learn to hold elixir.
+- **Track uncertainty.** Estimate enemy elixir, rotation and likely next actions from observed plays. Keep true opponent state and future frames out of model inputs. Report confidence and compare with a model that has no history.
+- **Test autonomous play.** Define a mapping between the training observations and the practice environment before attempting transfer. Use Gymnasium and masked PPO for self-play against frozen checkpoints. Evaluate on unseen opponents, then compare saved agents in the dashboard.
+- **Review decisions.** Build an offline replay report showing plausible alternatives and uncertainty. A prediction of a popular move alone says little about whether it would have won the match.
 
-| Week | Milestone | Completion check |
+## Proposed schedule
+
+| Weeks | Deliverable | Check |
 | --- | --- | --- |
-| 1 | Build a one-lane Python simulation | The same seed and actions reproduce the same match. |
-| 2 | Add two lanes, unit roles and energy | 100 scripted matches finish without rule violations. |
-| 3 | Add a Gymnasium environment and scripted bots | A saved action log reproduces the final state. |
-| 4 | Train with PyTorch and SB3-Contrib's MaskablePPO | Save and reload a model after a 50,000-decision pilot. |
-| 5 | Add replay-inspired scenarios and TensorBoard metrics | Compare runs with and without these scenarios at equal training budgets. |
-| 6 | Introduce self-play | Check performance against earlier models and the original bots. |
-| 7 | Build the Pygame viewer | Pause, change speed and compare checkpoints on the same opening. |
-| 8 | Evaluate the final model | Report held-out results and include a replay of a failed defense. |
+| 1–3 | Dataset audit and import | Trace every example to a source match and flag missing labels. |
+| 4–6 | Decision dataset and baseline | Verify no shared matches across splits and measure legal-card accuracy. |
+| 7–10 | Imitation and memory | Compare snapshot and history models by skill group. |
+| 11–14 | Opponent estimates and replay analysis | Inspect errors in elixir, placement and timing. |
+| 15–19 | Detailed practice combat and self-play | Compare early and late checkpoints on the same starts. |
+| 20–24 | Model viewer and evaluation | Show the chosen action, alternatives, outcome and a failed defense. |
 
-## References
+Use a local CPU for the dashboard and small tests. For short training runs try [Google Colab](https://research.google.com/colaboratory/faq.html). Save model weights, optimizer state, data split, random seeds and training step to persistent storage so an interrupted run can resume. A FastAPI service and React viewer can follow once there is a model to stream. Advanced mechanics, deck construction and matchup analysis come later.
 
-- [Gymnasium guide to custom environments](https://gymnasium.farama.org/introduction/create_custom_env/)
-- [MaskablePPO training and evaluation](https://sb3-contrib.readthedocs.io/en/master/modules/ppo_mask.html)
-- [Playing Non-Embedded Card-Based Games with Reinforcement Learning](https://arxiv.org/abs/2504.04783)
+Related reading · [Offline learning from recorded games](https://arxiv.org/abs/2504.04783) · [Elixir phases](https://support.supercell.com/clash-royale/en/articles/elixir.html) · [Four-card rotation](https://royaleapi.com/blog/four-card-cycle)
