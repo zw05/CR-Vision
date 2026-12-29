@@ -11,6 +11,7 @@ The reference match ends with an Azure win in 90 simulated seconds and 41 plays.
 
 ## What to reproduce
 
+- **Change decks.** Open Gameplay review, create an eight-card preset, mark a decision and check the exported JSON for the card and cost mapping. Reload and select the saved preset again. Switch back to Hog 2.6 and verify the original suggestions and legacy export shape. Decline the change prompt once and confirm the previous selection remains.
 - **Change modes mid-match.** At 4× speed, 500 ms advances the match two seconds. Switch players, pause and resume, then enter review. Returning to simulation should preserve the two-second mark. Restart should reset the timer to 1:30.
 - **Switch recordings.** Enter a partial opponent annotation and open another recording. The player, placement and draft fields should reset. A playback error should disable marking.
 - **Cancel a capture.** Reject the picker and check that another attempt is possible. Leave review while a selection is pending. The late stream should stop. Switch away from an active stream and check that its tracks stop.

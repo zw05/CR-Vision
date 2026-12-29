@@ -14,7 +14,7 @@ function setup(capture,localStorage,fetch,MediaRecorder) {
   const element = ()=>({
     value:"", style:{}, children:[], clientWidth:390, getContext:()=>pen,
     setAttribute:noop, pause:noop, load:noop, play:async()=>{}, removeAttribute:noop,
-    click:noop, reportValidity:()=>true, append(...els){this.children.push(...els)},
+    click:noop, focus:noop, reset:noop, reportValidity:()=>true, append(...els){this.children.push(...els)},
     replaceChildren(){this.children=[]}
   });
   const nodes = Object.fromEntries([...page.matchAll(/ id="([^"]+)"/g)].map(m=>[m[1],element()]));
@@ -56,6 +56,43 @@ test("speed, pause, player, mode change, restart and practice export",async()=>{
 
 const settled=()=>new Promise(resolve=>setImmediate(resolve));
 const ok=data=>({ok:true,json:async()=>data});
+
+test("custom decks persist locally and follow recordings without exporting preset names",async()=>{
+  const data=new Map(), posts=[];
+  const storage={getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value)};
+  const {$,read}=setup(null,storage,async(path,request)=>{
+    if(path==="/api/status")return ok({ok:true});
+    posts.push([path,request.body]);
+    return ok({id:"clip"});
+  });
+  await settled();
+  $("newDeck").onclick();
+  $("presetName").value="Private preset";
+  const cards={"My Giant":5,Archer:2,Spirit:1,Copy:"variable",Tank:6,Rain:3,Fire:4,Freeze:4};
+  Object.entries(cards).forEach(([name,cost],i)=>{
+    $("deckRows").children[2*i].value=name;
+    $("deckRows").children[2*i+1].value=String(cost);
+  });
+  const submit=()=>$("deckEditor").onsubmit({preventDefault(){}});
+  $("deckRows").children[0].value="tank";
+  submit();
+  assert.equal(data.size,0);
+  $("deckRows").children[0].value="My Giant";
+  submit();
+  assert.deepEqual($("cards").children.map(o=>o.value),[...Object.keys(cards),"Wait"]);
+  $("file").files=[new Blob(["data"],{type:"video/mp4"})];$("file").onchange();
+  $("video").currentTime=1;$("action").value="My Giant";$("mark").onclick();
+  await $("copy").onclick();
+  const saved=JSON.parse(posts[1][1]);
+  assert.deepEqual(saved.deck,cards);
+  assert.doesNotMatch(posts[1][1],/Private preset/);
+  $("save").onclick();
+  assert.deepEqual(await read(),saved);
+  $("playerDeck").value="0";$("playerDeck").onchange();await settled();
+  assert.equal(JSON.parse(posts[2][1]).deck,undefined);
+  const reload=setup(null,storage).$;
+  assert.equal(reload("playerDeck").children[0].textContent,"Private preset");
+});
 
 test("human plays South, waits, restarts and records only completed games",async()=>{
   const data=new Map();

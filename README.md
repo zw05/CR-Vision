@@ -2,7 +2,9 @@
 
 **Project goal** — I want to play against a bot that can beat me in roughly **70–80% of our matches**.
 
-CR-Vision studies how players choose **what to play, where to place it and when to wait**. The first research question is whether recent card history helps predict a 2.6 Hog Cycle player's next move better than a single snapshot of the arena.
+CR-Vision studies how players choose **what to play, where to place it and when to wait**. Review your own eight-card decks alongside Hog 2.6 and train one card-choice model across them. The synthetic Hog benchmark remains a fixed point of comparison.
+
+[Milestone 1 · Multi-deck gameplay review and Kaggle training](https://github.com/zw05/CR-Vision/milestone/1)
 
 The dashboard runs human and scripted matches and saves opt-in gameplay recordings locally. [Extract and label frames](vision/README.md), then [prepare reviewed examples for Kaggle](data_pipeline/KAGGLE.md). The first model predicts card choice from manually labeled snapshots. Automatic recognition, history models and learned arena play remain future work.
 
@@ -35,16 +37,16 @@ For a first evaluation, I'll play 50 matches against one fixed bot version under
 
 ## Run the offline checks and demo
 
-For all tests, install Node.js 20+ and PowerShell 7.4+ (`pwsh`). In a second terminal at the project root, set up the Windows Python environment once. The installation downloads [PyAV and Pillow](vision/requirements.txt). The checks and demo run offline.
+For all tests, install Node.js 20+ and PowerShell 7.4+ (`pwsh`). In a second terminal at the project root, set up the Windows Python environment once. The installation downloads [PyAV and Pillow](vision/requirements.txt) for video processing and scikit-learn for the notebook test. The checks and demo run offline.
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r vision/requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r vision/requirements.txt scikit-learn
 .\.venv\Scripts\python.exe -B check.py
 .\.venv\Scripts\python.exe -B -m evaluation.benchmark
 ```
 
-`check.py` runs the smoke test, all unit suites and both imports, validates 44 rows and compares ordered results with the extracted examples when present. Without the decoder packages it skips the video integration test. Browser checks are separate. The benchmark writes `local_data/metrics.json` using only [synthetic decisions](evaluation/synthetic.json).
+`check.py` runs the smoke test, all unit suites and both imports, validates 44 rows and compares ordered results with the extracted examples when present. The video and notebook tests skip when their respective dependencies are absent. Browser checks are separate. The benchmark writes `local_data/metrics.json` using only [synthetic decisions](evaluation/synthetic.json).
 
 Follow the [labeling guide](vision/README.md) to pair a player marker with a frame. The importer always leaves training eligibility false. The demo uses one labeled snapshot per fabricated match. The [fixed manifest](evaluation/splits.json) assigns whole matches before observations are built. Known player and duplicate IDs must stay together. Keep m10 and m11 locked for future testing.
 
@@ -67,6 +69,10 @@ Watch Azure and Ember play the same 90-second scenario. Switch players to see th
 Each side starts with five elixir, caps at ten and draws from eight cards. Playing one of four available cards moves it to the back of the queue. The practice deck includes ranged units, a stationary defense and an area attack. The two routes, fictional units and compressed clock are independent practice rules. Performance here does not establish skill in Clash Royale.
 
 ### Gameplay review
+
+**Choose your deck.** In **Gameplay review**, keep **Hog 2.6** or choose **Create deck**. Give the preset a local name, enter eight distinct card names and their elixir costs, then select **Use deck**. Pick **Variable** for a card whose cost changes in play. Card suggestions follow the selected deck. You can still enter opponent actions freely.
+
+Presets are reusable in this browser. The selection carries over when you open another clip in the same tab. A fresh page starts on Hog 2.6. Changing the deck while reviewing a saved clip updates that session after confirmation. For a different match, open its video first, then check the deck before saving. The [Kaggle guide](data_pipeline/KAGGLE.md) covers mixed decks and migrating older annotations. The practice arena retains its own fictional cards.
 
 1. Select **Gameplay review**. Use **Open video** for playback and **Save local copy** to archive the original file, including any audio. The server accepts MP4, WebM, MOV and Ogg video up to 2 GiB. Playback depends on browser codec support.
 2. For a shared window, **Watch live screen** only previews it. **Record screen** captures the selected window without audio. Choose only content you have permission to save. Use **Stop sharing** and wait for **Saved**. The browser buffers the clip until recording stops or reaches about 256 MiB. Closing the page early can lose footage.

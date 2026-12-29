@@ -20,6 +20,16 @@ For example, if row 3 shows these values, use the following command. Replace the
 
 Repeat for each clearly readable example. The helper checks the frame size, row, time, card legality and affordability before writing `3.json`. It assumes confidence 1 unless you supply `--confidence`. To correct a label move the old JSON aside first. To re-extract, archive the entire session's frame folder first. Review all rows before [building the Kaggle ZIP](../data_pipeline/KAGGLE.md).
 
+### Custom decks and changing costs
+
+The labeler reads the selected deck from the session's annotation file. Missing deck information defaults to Hog 2.6. For a [custom recording](../data_pipeline/KAGGLE.md#set-the-deck-per-recording), use the same spelling as in its deck. If a variable-cost card is in hand, supply all four costs visible before the action in left-to-right order. For example, with the invented deck in the Kaggle guide and a Comet play on row 3, the command could be
+
+```powershell
+.\.venv\Scripts\python.exe -B -m vision.label $session 3 --hand Comet Shield Rain Frost --next-card Cloud --elixir 5 --x 120 240 360 480 --hand-costs 5 3 2 4
+```
+
+The fixed costs must match the deck. Skip unreadable costs. A variable card in the next-draw slot alone needs no cost. New label files include the deck ID so export can catch a changed deck.
+
 ## Synthetic example without video dependencies
 
 Run from the project root with Python 3.10 or later. The second command prints one preplay.v1 JSON record. In PowerShell 7, append `> local_data/preplay.jsonl` to save it.

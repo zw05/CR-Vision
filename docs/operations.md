@@ -17,14 +17,16 @@ All paths below are relative to the ignored `local_data/` directory. The server 
 | Path | Producer and meaning |
 | --- | --- |
 | `recordings/<id>.<ext>` or `live_sessions/<id>.<ext>` | Unmodified media bytes from a file copy or a browser recording. Opening a video alone creates no copy. |
-| `annotations/<id>.json` | The dashboard saves `source`, `skill` and a time-ordered `annotations` array. Each marker carries seconds, player, action, lane and elixir. |
+| `annotations/<id>.json` | The dashboard saves `source`, `skill`, a time-ordered `annotations` array and an optional player `deck` mapping card names to costs. Each marker carries seconds, player, action, lane and elixir. |
 | `extracted_frames/<id>/manifest.json` | [Extractor](../vision/extract.py) output with the video SHA-256 digest, lead time, original one-based rows, presentation times, action times, actions and frame sizes. |
 | `extracted_frames/<id>/<row>.png` and `<row>.json` | The decoder supplies the PNG. A reviewer supplies the visible cards, elixir, confidence and slot positions through [the labeling CLI](../vision/label.py). |
 | `reviewed.json` | Local authorization, review flags, player aliases, duplicate groups and split choices. Keep the exact file with your experiment records. |
-| `cr-vision.zip` | [Exporter](../data_pipeline/kaggle.py) output with `train.csv`, `validation.csv` and aggregate `manifest.json`. Choose a new filename for subsequent exports. |
+| `cr-vision.zip` | [Exporter](../data_pipeline/kaggle.py) output with `train.csv`, `validation.csv` and `manifest.json`. Custom exports include eight card names and costs per deck. Choose a new filename for subsequent exports. |
 | `match_results/<result-id>.json` | A completed human practice match. Result IDs are independent of video sessions. |
 
-The importer converts each marker to [decision.v1](../data_pipeline/README.md) with training eligibility false. The [observation join](../vision/observations.py) checks the match ID, source row, perspective and chronology. Export builds a separate `card-choice.v1` view using the reviewed observations. Changing a marker can renumber later rows. Archive the old frame folder, extract again and review the affected labels before exporting.
+The importer converts each marker to [decision.v1](../data_pipeline/README.md) with training eligibility false. The [observation join](../vision/observations.py) checks the match ID, source row, perspective and chronology. Export builds a separate [card-choice dataset](../data_pipeline/KAGGLE.md) using the reviewed observations. Changing a marker can renumber later rows. Archive the old frame folder, extract again and review the affected labels before exporting.
+
+The browser stores preset names and configurations in `cr-vision.decks.v1` on the current origin. Clearing browser data removes presets. A saved custom session retains its own card list and costs on disk. The local server validates the deck when accepting annotations. The labeling and export tools check the visible cards and costs against that session's deck.
 
 ## Local HTTP interface
 
@@ -66,4 +68,4 @@ The opening encodes Azure's eight card IDs followed by Ember's. Each side starts
 
 ## Verification
 
-Run the [offline checks](../README.md#run-the-offline-checks-and-demo). The full suite covers 15 Node tests and 27 Python tests, the original smoke test and 44 schema validations. The [integration test](../tests/storage/test_server.py) generates short MP4 and WebM clips, sends them to a temporary loopback server and follows them through labeling and ZIP export. See [browser QA](../web/QA.md) for real capture permissions, playback and layout checks. The offline suite does not execute the Kaggle notebook or access a Kaggle account.
+Run the [offline checks](../README.md#run-the-offline-checks-and-demo). The [integration test](../tests/storage/test_server.py) generates short MP4 and WebM clips, sends them to a temporary loopback server and follows them through labeling and ZIP export. With scikit-learn installed, the [notebook test](../tests/importer/test_kaggle.py) executes the checked-in cells locally on synthetic legacy and mixed-deck archives. It never accesses a Kaggle account. See [browser QA](../web/QA.md) for real capture permissions, playback and layout checks.

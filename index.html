@@ -65,6 +65,11 @@ footer{margin:18px 0}
 label{display:grid;gap:4px;color:var(--dim);font-size:13px}
 label>*{color:white}
 #review .pad{display:grid;gap:12px}
+#deckEditor,#deckRows{display:grid;gap:8px}
+#deckEditor{padding:12px;background:var(--bg);border-radius:10px}
+#deckRows{grid-template-columns:minmax(0,1fr) auto}
+#deckRows input,#playerDeck{min-width:0;width:100%}
+#deckRows select{padding-inline:6px}
 #collection{overflow-wrap:anywhere}
 #notes button{text-align:left;flex:1;overflow-wrap:anywhere}
 [hidden]{display:none!important}
@@ -140,6 +145,15 @@ label>*{color:white}
 </div>
 <div class="panel pad">
 <h2>Mark a decision</h2>
+<label for="playerDeck">Your deck</label>
+<div class="row"><select id="playerDeck"><option value="0">Hog 2.6</option></select><button id="newDeck" style="flex:none">Create deck</button></div>
+<form id="deckEditor" hidden>
+<label>Preset name · saved in this browser<input id="presetName" maxlength="48" required placeholder="My deck"></label>
+<small>Enter eight cards and their elixir costs. Use Variable when the cost changes in play.</small>
+<div id="deckRows"></div>
+<div class="row"><button class="primary">Use deck</button><button type="button" id="cancelDeck">Cancel</button></div>
+</form>
+<small id="deckStatus" role="status" hidden></small>
 <label>Skill group<select id="skill"><option>Unknown</option><option>Casual</option><option>Competitive</option><option>Professional</option></select></label>
 <label>Player<select id="player"><option>Player</option><option>Opponent</option></select></label>
 <label>Card or action<input id="action" list="cards" placeholder="Card name or wait" maxlength="70"></label>
@@ -477,7 +491,9 @@ if(window.location?.hostname==="127.0.0.1"){
   }).catch(()=>{});
 }
 function annotations(){
-  return {source,skill:$("skill").value,annotations:notes.slice().sort((a,b)=>a.seconds-b.seconds)};
+  const data={source,skill:$("skill").value,annotations:notes.slice().sort((a,b)=>a.seconds-b.seconds)};
+  if(activeDeck)data.deck=presets[activeDeck].cards;
+  return data;
 }
 async function saveLocal(){
   if(saving || !localServer)return;
@@ -510,9 +526,85 @@ function edited(){
   dirty=true;
   if(sessionId)saveLocal();
 }
-for(const name of ["Hog Rider","Musketeer","Cannon","Fireball","The Log","Ice Golem","Ice Spirit","Skeletons","Wait"]){
-  const opt=document.createElement("option");opt.value=name;$("cards").append(opt);
+const presetKey="cr-vision.decks.v1";
+const presets=[{name:"Hog 2.6",cards:{"Hog Rider":4,Musketeer:4,Cannon:3,Fireball:4,"The Log":2,"Ice Golem":2,"Ice Spirit":1,Skeletons:1}}];
+let activeDeck=0,canPersist=true;
+function option(parent,value,label){
+  const opt=document.createElement("option");
+  opt.value=value;opt.textContent=label;parent.append(opt);
 }
+function deckMessage(message){
+  $("deckStatus").hidden=!message;
+  $("deckStatus").textContent=message;
+}
+function validPreset(name,entries){
+  const names=entries.map(([card])=>card.toLowerCase());
+  return name && name.length<=48 && !presets.some(p=>p.name.toLowerCase()===name.toLowerCase()) &&
+    entries.length===8 && new Set(names).size===8 && !names.includes("wait") &&
+    entries.every(([card,cost])=>card && card===card.trim() && card.length<=70 &&
+      !/^[=+@-]|[\u0000-\u001f\u007f]/.test(card) &&
+      (cost==="variable" || Number.isInteger(cost) && cost>=0 && cost<=10));
+}
+function addPreset(name,cards){
+  option($("playerDeck"),String(presets.length),name);
+  presets.push({name,cards});
+}
+try{
+  const saved=JSON.parse(localStorage.getItem(presetKey)??"[]");
+  if(!Array.isArray(saved))throw Error();
+  for(const {name,cards} of saved){
+    if(!validPreset(name,Object.entries(cards)))throw Error();
+    addPreset(name,cards);
+  }
+}catch{canPersist=false}
+function selectDeck(index){
+  activeDeck=index;
+  $("playerDeck").value=String(index);
+  $("cards").replaceChildren();
+  for(const card of [...Object.keys(presets[index].cards),"Wait"])option($("cards"),card,card);
+  $("deckEditor").hidden=true;
+  deckMessage(canPersist?"":"Deck presets are available for this tab only.");
+  if(source)edited();
+}
+selectDeck(0);
+function applyToSession(){
+  return !source || !(notes.length || sessionId || saving) ||
+    confirm("Change the player deck for the current recording? Existing markers will keep their card names.");
+}
+$("playerDeck").onchange=()=>{
+  if(applyToSession())selectDeck(Number($("playerDeck").value));
+  else $("playerDeck").value=String(activeDeck);
+};
+const deckRows=[];
+for(let i=1;i<=8;i++){
+  const card=document.createElement("input"),cost=document.createElement("select");
+  card.placeholder="Card "+i;card.required=true;card.maxLength=70;card.setAttribute("aria-label","Card "+i);
+  cost.required=true;cost.setAttribute("aria-label","Elixir cost for card "+i);
+  option(cost,"","Cost");
+  for(let n=0;n<=10;n++)option(cost,String(n),String(n));
+  option(cost,"variable","Variable");
+  $("deckRows").append(card,cost);
+  deckRows.push([card,cost]);
+}
+$("newDeck").onclick=()=>{$("deckEditor").hidden=false;$("presetName").focus()};
+$("cancelDeck").onclick=()=>{$("deckEditor").hidden=true;deckMessage("")};
+$("deckEditor").onsubmit=e=>{
+  e.preventDefault();
+  const name=$("presetName").value.trim();
+  const entries=deckRows.map(([card,cost])=>[card.value.trim(),cost.value==="variable"?"variable":Number(cost.value)]);
+  if(!validPreset(name,entries)){
+    deckMessage("Use a new preset name and eight distinct card names. Wait is reserved. Avoid leading =, +, - or @.");
+    return;
+  }
+  if(!applyToSession())return;
+  addPreset(name,Object.fromEntries(entries));
+  if(canPersist){
+    try{localStorage.setItem(presetKey,JSON.stringify(presets.slice(1)))}
+    catch{canPersist=false}
+  }
+  selectDeck(presets.length-1);
+  $("deckEditor").reset();
+};
 function release(){
   if(stream)stream.getTracks().forEach(track=>track.stop());
   stream=null;
@@ -532,7 +624,7 @@ function switchMode(review){
   $("videoTab").setAttribute("aria-pressed",String(review));
   $("simTab").setAttribute("aria-pressed",String(!review));
   $("title").textContent=review?"Gameplay review":"Live simulation";
-  $("caption").textContent=review?"2.6 Hog Cycle · Manual annotations":simulationCaption();
+  $("caption").textContent=review?"Select your deck · Manual annotations":simulationCaption();
   $("foot").textContent=review?"Use footage you have permission to save. Live markers use elapsed time and need review.":"Practice rules · Four cards in hand, eight in rotation. Dim cards cost more elixir than the player has. Neither bot is trained.";
   if(!review)render();
 }

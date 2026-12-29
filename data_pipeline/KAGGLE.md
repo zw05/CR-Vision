@@ -1,6 +1,23 @@
 # Prepare a local Kaggle dataset
 
-This export supports one task. Given the four visible cards, next draw and pre-play elixir, predict which affordable card the player chose. It uses the eight cards in the [2.6 Hog Cycle benchmark](../evaluation/benchmark.py). The data has no board images, waits, placement labels or match outcomes.
+Predict which affordable card a player chose, given the selected deck, four visible cards, their costs, the next draw and pre-play elixir. A single dataset can combine multiple decks. The data has no board images, waits, placement labels or match outcomes.
+
+## Set the deck per recording
+
+Use **Gameplay review → Create deck** once for each custom preset. Card names must be consistent across the deck, markers and hand labels, including capitalization. The four cards and next draw must be distinct members of that deck. Use a consistent variant name for a card you want to distinguish across decks. The classifier models card plays only. It does not infer evolution state or separate ability activations.
+
+The dashboard includes a `deck` object in custom annotation files. For a recording saved before this feature, back up the annotation JSON, then add a top-level `deck` field beside `source` and `annotations` before labeling. This example uses invented cards. Replace them with the cards and costs in the recording.
+
+```json
+{
+  "deck": {
+    "Comet": "variable", "Shield": 3, "Rain": 2, "Frost": 4,
+    "Cloud": 1, "Rock": 5, "Sparkle": 1, "Tower": 6
+  }
+}
+```
+
+Leave `deck` absent for the built-in Hog 2.6 preset. Eight distinct names and integer costs 0–10 or `"variable"` are required for custom decks. The [labeling tool](../vision/README.md) takes the actual visible costs when a variable card is in hand. Changing a deck after labeling requires reviewing and replacing the affected labels.
 
 ## Review the sessions
 
@@ -27,7 +44,7 @@ python -B -m data_pipeline.kaggle local_data/reviewed.json local_data/cr-vision.
 python -B -m zipfile -l local_data/cr-vision.zip
 ```
 
-By default players, duplicate groups and video digests must stay in one split each. If all recordings are yours, use your same alias for every entry and append `--within-player` to the export command. This measures generalization to your other matches. Source and digest checks still apply.
+By default players, duplicate groups and video digests must stay in one split each, even when decks differ. If all recordings are yours, use your same alias for every entry and append `--within-player` to the export command. This measures generalization to your other matches. Source and digest checks still apply. To evaluate a deck on fresh games, include different matches from that deck in training and validation. Use a separate locked test group for final evaluation.
 
 The ZIP contains three files.
 
@@ -35,9 +52,11 @@ The ZIP contains three files.
 | --- | --- |
 | `train.csv` | Training rows in left-to-right slot order |
 | `validation.csv` | Held-out rows with the same columns |
-| `manifest.json` | Schema `card-choice.v1`, split row counts, evaluation mode and skipped counts |
+| `manifest.json` | Schema, split row counts, evaluation mode, skipped counts and, for v2, deck definitions |
 
-Use `hand_1`, `hand_2`, `hand_3`, `hand_4`, `next_card` and `elixir` as inputs. The label is `action`. Fit preprocessing and model parameters on training rows only. Measure card accuracy on the supplied validation split. Arena win rate is a separate measurement.
+Hog-only exports preserve `card-choice.v1`. Inputs are `hand_1` through `hand_4`, `next_card` and `elixir`. The label is `action`.
+
+If any eligible row uses a custom deck, both CSVs use `card-choice.v2`, adding `deck_id` and `cost_1` through `cost_4` in hand order. The manifest lists all eight card names and costs for each represented deck. Use card names only, without private details. The ID is `hog-2.6` or a fingerprint of the sorted card and cost mapping. Reordering cards leaves it unchanged. Changing a cost creates a new deck ID. Local preset names stay in the browser.
 
 Opponent actions, waits, unlabeled frames and incomplete readings are counted and skipped. Stale frame alignment, invalid labels, unaffordable plays and empty training or validation sets stop the export. Correct the source or labels and review again. Imported `decision.v1` eligibility flags remain unchanged.
 
@@ -47,4 +66,6 @@ The command runs offline and creates a new archive. It excludes videos, images, 
 
 After approving transfer, use only the three extracted files as a private dataset and import [card_choice.ipynb](../kaggle/card_choice.ipynb). The notebook looks for one dataset under `/kaggle/input`. It needs scikit-learn and at least two different played cards in training. No GPU or external downloads are needed for the model.
 
-Run the cells in order. They check the schema, train a logistic regression model and compare it with card frequencies on the same validation rows. Both choose among affordable cards in hand. The notebook writes `card-model.json` and `metrics.json` under `/kaggle/working`. Keep those private too. This model uses the 2.6 deck vocabulary. The practice arena uses a different deck and still runs its scripted opponent.
+Run the cells in order. The notebook expands legacy Hog rows with their known costs and validates v2 rows against their own deck. It fits one feature encoder and logistic regression model on the training split only. The model and frequency baseline both choose among affordable cards in hand. Ties go to the leftmost legal slot.
+
+The notebook writes `card-model.json` (schema `card-logistic.v2`, including deck definitions) and `metrics.json` under `/kaggle/working`. Keep those files private. Compare `logistic` and `frequency` overall and in `by_deck`. Check each validation deck's training and validation counts. An `unseen_targets` count above zero means some played cards never appeared as training targets. They receive zero model score, so a hand with no learned legal option falls back to the leftmost legal slot. Card accuracy and arena win rate are separate metrics. Ember remains scripted.

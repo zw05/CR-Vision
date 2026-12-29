@@ -6,6 +6,11 @@ import math
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
+if __package__:
+    from .decks import check_deck
+else:  # python data_pipeline/importer.py
+    from decks import check_deck
+
 
 def number(value, field, maximum=None):
     if type(value) not in (float, int) or not math.isfinite(value) or value < 0:
@@ -27,6 +32,8 @@ def normalize(export, match_id=None):
     if source not in ("recording", "live-screen", "scripted-practice-v1"):
         raise ValueError("unsupported source")
     practice = source == "scripted-practice-v1"
+    if not practice and "deck" in export:
+        check_deck(export["deck"])
     skill = "Unknown" if practice else export.get("skill", "Unknown")
     if skill not in ("Unknown", "Casual", "Competitive", "Professional"):
         raise ValueError("unsupported skill")

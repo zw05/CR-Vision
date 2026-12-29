@@ -3,11 +3,10 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from data_pipeline.decks import HOG, affordable, check_deck
 from vision.observations import observation, reading
 
 ROOT = Path(__file__).resolve().parent
-COST = {"Hog Rider": 4, "Fireball": 4, "Musketeer": 4, "Cannon": 3,
-        "Ice Spirit": 1, "Skeletons": 1, "Ice Golem": 2, "The Log": 2}
 
 
 def split(matches, manifest):
@@ -43,17 +42,9 @@ def snapshot(match):
     return observation(marker, frame)
 
 
-def affordable(obs):
-    hand = [slot["value"] for slot in obs["hand"]]
-    cards = hand + [obs["next_card"]["value"]]
-    if len(set(cards)) != 5 or not set(cards) <= COST.keys():
-        raise ValueError("expected five distinct known cards")
-    return [card for card in hand if COST[card] <= obs["elixir"]["value"]]
-
-
-def predict(obs, counts):
+def predict(obs, counts, deck=HOG, costs=None):
     # max keeps the leftmost slot on equal counts.
-    return max(affordable(obs), key=lambda card: counts.get(card, 0), default=None)
+    return max(affordable(obs, deck, costs), key=lambda card: counts.get(card, 0), default=None)
 
 
 def benchmark(matches, manifest):
@@ -62,7 +53,9 @@ def benchmark(matches, manifest):
     for match in groups["train"]:
         if match["action"] == "Wait":
             continue
-        if match["action"] not in affordable(snapshot(match)):
+        deck = match.get("deck", HOG)
+        check_deck(deck)
+        if match["action"] not in affordable(snapshot(match), deck, match.get("hand_costs")):
             raise ValueError("illegal training label")
         counts[match["action"]] += 1
     if not counts:
@@ -70,12 +63,14 @@ def benchmark(matches, manifest):
     predictions = []
     for match in groups["validation"]:
         obs = snapshot(match)
-        guess = predict(obs, counts)
+        deck = match.get("deck", HOG)
+        check_deck(deck)
+        guess = predict(obs, counts, deck, match.get("hand_costs"))
         target = match["action"]
         if target == "Wait":
             excluded["wait"] += 1
             continue
-        if target not in affordable(obs):
+        if target not in affordable(obs, deck, match.get("hand_costs")):
             raise ValueError("illegal validation label")
         predictions.append(dict(match_id=match["match_id"], predicted=guess, actual=target))
         coverage[match["skill"]] += 1

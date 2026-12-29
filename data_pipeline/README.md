@@ -27,6 +27,8 @@ Each UTF-8 line follows [schema.json](schema.json). The CLI validates the comple
 
 ## From markers to training examples
 
+Review exports may include a top-level [deck definition](KAGGLE.md#set-the-deck-per-recording). Normalization validates the definition and preserves the existing `decision.v1` row schema. Keep the original annotation file for labeling and training export. The JSONL alone does not contain the deck. Opponent cards are independent of the player's deck.
+
 The [frame guide](../vision/README.md) explains how to join a player marker to a strictly earlier observation by match and source row. Distinct rows can represent simultaneous actions, so imports preserve them. The [Kaggle exporter](KAGGLE.md) reads saved dashboard annotations directly, calls the same normalization function and builds a separate training view after review. You do not need an intermediate JSONL file for that workflow.
 
 The [source audit](../research/audit/audit.md) flags third-party Hog features as reference-only and the serialized format as unsafe to load. This importer accepts dashboard JSON only. No external replay files were loaded.

@@ -8,8 +8,8 @@ from collections import Counter
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
+from data_pipeline.decks import HOG, deck_id, hand_costs
 from data_pipeline.importer import normalize
-from evaluation.benchmark import affordable
 from vision.observations import join
 
 
@@ -60,7 +60,10 @@ def samples(root, match, folder, frames, skipped):
         if type(row) is not int or row < 1 or row in by_row:
             raise ValueError(f"{match} invalid or duplicate extraction row")
         by_row[row] = frame
-    for marker in normalize(source, match):
+    markers = normalize(source, match)
+    deck = source.get("deck", HOG)
+    key = deck_id(deck)
+    for marker in markers:
         row = marker["provenance"]["row"]
         action = marker["target"]["action"]
         path = folder / f"{row}.json"
@@ -72,6 +75,8 @@ def samples(root, match, folder, frames, skipped):
             skipped["unlabeled"] += 1
         else:
             label = read(path)
+            if label.get("deck_id", key) != key:
+                raise ValueError(f"{match} row {row}: deck changed since labeling")
             frame = by_row.get(row)
             if (not frame or frame["action_ms"] != marker["t_ms"] or frame["action"] != action
                     or frame["frame_ms"] != label["t_ms"] or frame["size"] != label["size"]):
@@ -80,28 +85,37 @@ def samples(root, match, folder, frames, skipped):
             values = [field["value"] for field in (*obs["hand"], obs["next_card"], obs["elixir"])]
             if None in values:
                 skipped["incomplete"] += 1
-            elif action not in affordable(obs):
-                raise ValueError(f"{match} row {row}: illegal card label")
             else:
-                yield [*values, action]
+                costs = hand_costs(obs, deck, label.get("hand_costs"))
+                if action not in values[:4] or costs[values.index(action)] > values[-1]:
+                    raise ValueError(f"{match} row {row}: illegal card label")
+                yield key, deck, [*values, action, key, *costs]
 
 
 def export(root, reviewed, output, within_player=False):
     splits = {"train": [], "validation": []}
+    decks = {}
     skipped = Counter()
     sessions = list(approved(root, read(reviewed), within_player))
     for match, split, folder, frames in sessions:
-        splits[split].extend(samples(root, match, folder, frames, skipped))
+        for key, deck, row in samples(root, match, folder, frames, skipped):
+            decks[key] = deck
+            splits[split].append(row)
     counts = {name: len(rows) for name, rows in splits.items()}
     if not all(counts.values()):
         raise ValueError(f"need eligible train and validation rows: {counts}, skipped {dict(skipped)}")
     report = dict(schema="card-choice.v1", within_player=within_player, rows=counts, skipped=skipped)
+    columns = ["hand_1", "hand_2", "hand_3", "hand_4", "next_card", "elixir", "action"]
+    # Preserve the original file format when every eligible example uses Hog 2.6.
+    if decks != {"hog-2.6": HOG}:
+        report.update(schema="card-choice.v2", decks=decks)
+        columns.extend(["deck_id", "cost_1", "cost_2", "cost_3", "cost_4"])
     with ZipFile(output, "x") as archive:
         for name, rows in splits.items():
             buf = io.StringIO()
             writer = csv.writer(buf, lineterminator="\n")
-            writer.writerow(["hand_1", "hand_2", "hand_3", "hand_4", "next_card", "elixir", "action"])
-            writer.writerows(rows)
+            writer.writerow(columns)
+            writer.writerows(row[:len(columns)] for row in rows)
             archive.writestr(ZipInfo(name + ".csv"), buf.getvalue(), compress_type=ZIP_DEFLATED)
         archive.writestr(ZipInfo("manifest.json"), json.dumps(report, sort_keys=True, indent=2))
     return report

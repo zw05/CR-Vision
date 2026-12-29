@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from vision.label import label
+from data_pipeline.decks import HOG, deck_id
 
 
 class PlayerLabels(unittest.TestCase):
@@ -35,6 +36,27 @@ class PlayerLabels(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             self.save(elixir=8)
         self.assertEqual(json.loads(path.read_bytes()), data)
+
+    def test_custom_costs_and_variable_hand(self):
+        deck = HOG.copy()
+        del deck["Hog Rider"]
+        deck["Copy"] = "variable"
+        deck["Cannon"] = 5
+        path = self.root / "annotations/demo.json"
+        path.write_text(json.dumps(json.loads(path.read_bytes()) | {"deck": deck}))
+        hand = ["Cannon", "Copy", "Ice Spirit", "Fireball"]
+        with self.assertRaisesRegex(ValueError, "player's deck"):
+            self.save()
+        with self.assertRaisesRegex(ValueError, "variable"):
+            self.save(hand=hand)
+        with self.assertRaisesRegex(ValueError, "affordable"):
+            self.save(hand=hand, hand_costs=[5, 4, 1, 4], elixir=4)
+        for costs in ([3, 2, 1, 4], [5, 20, 1, 4], [5, False, 1, 4], [5, 3]):
+            with self.assertRaisesRegex(ValueError, "costs"):
+                self.save(hand=hand, hand_costs=costs)
+        saved = json.loads(self.save(hand=hand, hand_costs=[5, 3, 1, 4]).read_bytes())
+        self.assertEqual(saved["deck_id"], deck_id(dict(reversed(deck.items()))))
+        self.assertEqual(saved["hand_costs"], [5, 3, 1, 4])
 
     def test_rejects_invalid_hud_and_stale_frames(self):
         for options in [dict(x=[240, 120, 360, 480]), dict(next_card="Cannon"), dict(elixir=2)]:

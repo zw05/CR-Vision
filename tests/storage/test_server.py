@@ -63,6 +63,9 @@ class LocalStorage(unittest.TestCase):
         self.request(url, payload)
         self.request(url, dict(payload, source="live-screen"), expected=400)
         self.request(url, dict(payload, annotations=[{}]), expected=400)
+        for deck in (None, {}, {"card": 2}, {str(i): True for i in range(8)},
+                     {str(i): 11 for i in range(8)}, {"Wait": 1, **{str(i): 1 for i in range(7)}}):
+            self.request(url, dict(payload, deck=deck), expected=400)
         path = self.data / "annotations" / (key + ".json")
         self.assertEqual(json.loads(path.read_bytes()), payload)
 
@@ -109,12 +112,17 @@ class LocalStorage(unittest.TestCase):
             notes = [dict(seconds=t, player="Player", action=card)
                      for t, card in [(0.1, "Cannon"), (0.4, "Wait"), (0.8, "Cannon"),
                                      (1, "Ice Spirit"), (5, "Fireball")]]
-            self.request("/api/annotations/" + session, dict(source=source, annotations=notes))
+            payload = dict(source=source, annotations=notes)
+            if split == "validation":
+                payload["deck"] = {"Cannon": 3, "Comet": 5, "Ice Spirit": 1, "Fireball": 4,
+                                   "Skeletons": 1, "Flash": 2, "Frost": 3, "Rock": 5}
+            self.request("/api/annotations/" + session, payload)
             self.assertEqual(extract(self.data, session), (2, 4))
             with self.assertRaises(ValueError):
                 extract(self.data, session)
             for row, ms in [(3, 600), (4, 800)]:
-                path = label(self.data, session, row, ["Cannon", "Hog Rider", "Ice Spirit", "Fireball"],
+                second = "Comet" if "deck" in payload else "Hog Rider"
+                path = label(self.data, session, row, ["Cannon", second, "Ice Spirit", "Fireball"],
                              "Skeletons", 5, [20, 60, 100, 140])
                 self.assertEqual(json.loads(path.read_bytes())["t_ms"], ms)
             reviewed.append(dict(match_id=session, split=split, player_id="tester",
@@ -123,3 +131,4 @@ class LocalStorage(unittest.TestCase):
         allowlist.write_text(json.dumps(reviewed))
         report = export(self.data, allowlist, self.data / "test.zip", within_player=True)
         self.assertEqual(report["rows"], {"train": 2, "validation": 2})
+        self.assertEqual(len(report["decks"]), 2)

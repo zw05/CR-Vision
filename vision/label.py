@@ -7,11 +7,11 @@ import struct
 from pathlib import Path
 
 from data_pipeline.importer import normalize
-from evaluation.benchmark import affordable
+from data_pipeline.decks import HOG, affordable, deck_id
 from vision.observations import join, reading
 
 
-def label(root, session_id, row, hand, next_card, elixir, x, confidence=1.0):
+def label(root, session_id, row, hand, next_card, elixir, x, confidence=1.0, hand_costs=None):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", session_id) or type(row) is not int or row < 1:
         raise ValueError("Expected a session ID and a positive marker row")
     if len(hand) != 4 or len(x) != 4 or list(x) != sorted(x):
@@ -39,8 +39,12 @@ def label(root, session_id, row, hand, next_card, elixir, x, confidence=1.0):
     marker = markers[0]
     if frame["action_ms"] != marker["t_ms"] or frame["action"] != marker["target"]["action"]:
         raise ValueError("Markers changed since extraction")
-    if frame["action"] not in affordable(observation):
+    deck = source.get("deck", HOG)
+    if frame["action"] not in affordable(observation, deck, hand_costs):
         raise ValueError("Played card must be visible in hand and affordable")
+    label_data["deck_id"] = deck_id(deck)
+    if hand_costs is not None:
+        label_data["hand_costs"] = hand_costs
     path = folder / f"{row}.json"
     with path.open("x", encoding="utf8") as out:
         json.dump(label_data, out, indent=2)
@@ -56,6 +60,7 @@ if __name__ == "__main__":
     parser.add_argument("--elixir", type=float, required=True)
     parser.add_argument("--x", type=int, nargs=4, required=True, help="Left-to-right slot centers in pixels")
     parser.add_argument("--confidence", type=float, default=1.0)
+    parser.add_argument("--hand-costs", type=int, nargs=4, help="Visible left-to-right costs when a card has variable cost")
     try:
         print(label(Path("local_data"), **vars(parser.parse_args())))
     except (OSError, ValueError, TypeError, KeyError) as exc:
