@@ -1,5 +1,7 @@
 # Scan and review gameplay
 
+This desktop workflow saves recordings on your computer. To keep footage off this PC, use the [Kaggle video inventory](../docs/hog-pretraining.md) from the device holding the recording. Cloud inventory checks file quality and duplicates. Desktop calibration and confirmation are separate.
+
 **You can save videos before calibration.** Choose the deck under **Gameplay review**, then **Open video → Save local copy** or **Record screen → Stop sharing**. Wait for **Saved** and keep the session ID. Use one match per clip, a stable camera layout and the visible player's perspective. Make sure all four hand slots, the smaller next card and the full elixir track stay on screen. Recordings can have an empty marker list.
 
 ## Calibrate a deck

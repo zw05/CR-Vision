@@ -6,6 +6,7 @@ CR-Vision studies how players choose **what to play, where to place it and when 
 
 - [Milestone 1 · Multi-deck gameplay review and Kaggle training](https://github.com/zw05/CR-Vision/milestone/1)
 - [Milestone 2 · Computer vision for multi-deck gameplay](https://github.com/zw05/CR-Vision/milestone/2) · Synthetic video checks pass. [Real-match validation](vision/README.md#validate-on-real-matches) is pending.
+- [Milestone 3 · Hog 2.6 pretraining on Kaggle](https://github.com/zw05/CR-Vision/milestone/3) · [Version 2 results and setup](docs/hog-pretraining.md) · [Source permission audit](docs/pretraining-sources.md)
 
 The dashboard runs human and scripted matches and saves opt-in gameplay recordings locally. [Vision Studio](vision/README.md) scans saved videos for visible cards, elixir and likely plays after calibration. Review the proposed actions, then [prepare confirmed examples for Kaggle](data_pipeline/KAGGLE.md). The first model predicts card choice. History models and learned arena play remain future work.
 
@@ -29,6 +30,7 @@ To start collecting footage, choose the deck, open one match and click **Save lo
 | Inspect an exported decision | [Import validation](data_pipeline/README.md) |
 | Prepare a recording for training | [Calibrate, scan and review](vision/README.md) |
 | Build a dataset and train the first classifier | [Kaggle guide](data_pipeline/KAGGLE.md) · [Starter notebook](kaggle/card_choice.ipynb) |
+| Keep new videos and replay data off this PC | [Private Kaggle workflow](docs/hog-pretraining.md) |
 | Reproduce the demo or test browser behavior | [Practice engine](simulator/README.md) · [Browser checks](web/QA.md) |
 | Check data provenance and usage restrictions | [Source audit](research/audit/audit.md) |
 

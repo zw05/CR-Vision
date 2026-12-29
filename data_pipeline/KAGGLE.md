@@ -1,5 +1,7 @@
 # Prepare a local Kaggle dataset
 
+For cloud-side video checks or Hog 2.6 replay training, follow the [private Kaggle workflow](../docs/hog-pretraining.md). The steps below use local recordings and require complete hand labels.
+
 Predict which affordable card a player chose, given the selected deck, four visible cards, their costs, the next draw and pre-play elixir. A single dataset can combine multiple decks. The data has no board images, waits, placement labels or match outcomes.
 
 ## Set the deck per recording

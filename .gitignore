@@ -10,6 +10,9 @@ __pycache__/
 kaggle.json
 .ipynb_checkpoints/
 cr-vision*.zip
+hog-model.npz
+hog-metrics.json
+hog-manifest.json
 *.pkl
 *.pickle
 # Extracted local review package
