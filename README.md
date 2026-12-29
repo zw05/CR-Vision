@@ -4,9 +4,10 @@
 
 CR-Vision studies how players choose **what to play, where to place it and when to wait**. Review your own eight-card decks alongside Hog 2.6 and train one card-choice model across them. The synthetic Hog benchmark remains a fixed point of comparison.
 
-[Milestone 1 · Multi-deck gameplay review and Kaggle training](https://github.com/zw05/CR-Vision/milestone/1)
+- [Milestone 1 · Multi-deck gameplay review and Kaggle training](https://github.com/zw05/CR-Vision/milestone/1)
+- [Milestone 2 · Computer vision for multi-deck gameplay](https://github.com/zw05/CR-Vision/milestone/2) · Synthetic video checks pass. [Real-match validation](vision/README.md#validate-on-real-matches) is pending.
 
-The dashboard runs human and scripted matches and saves opt-in gameplay recordings locally. [Extract and label frames](vision/README.md), then [prepare reviewed examples for Kaggle](data_pipeline/KAGGLE.md). The first model predicts card choice from manually labeled snapshots. Automatic recognition, history models and learned arena play remain future work.
+The dashboard runs human and scripted matches and saves opt-in gameplay recordings locally. [Vision Studio](vision/README.md) scans saved videos for visible cards, elixir and likely plays after calibration. Review the proposed actions, then [prepare confirmed examples for Kaggle](data_pipeline/KAGGLE.md). The first model predicts card choice. History models and learned arena play remain future work.
 
 ## Quick start
 
@@ -20,11 +21,13 @@ python -B local_server.py
 
 Visit [the dashboard](http://127.0.0.1:8011/) and choose **Play vs bot** or **Gameplay review**. The server runs until you press Ctrl+C. If you already have the project, run just the last command from its root.
 
+To start collecting footage, choose the deck, open one match and click **Save local copy**. Wait for **Saved** before switching matches. You can import before installing the vision tools. For your first scan, follow the [Windows setup and calibration steps](vision/README.md#calibrate-a-deck). Reuse the profile for the same deck and screen layout.
+
 | Task | Guide |
 | --- | --- |
 | Understand the server, file formats and recovery steps | [Local operations](docs/operations.md) |
 | Inspect an exported decision | [Import validation](data_pipeline/README.md) |
-| Prepare a recording for training | [Extract frames and label hands](vision/README.md) |
+| Prepare a recording for training | [Calibrate, scan and review](vision/README.md) |
 | Build a dataset and train the first classifier | [Kaggle guide](data_pipeline/KAGGLE.md) · [Starter notebook](kaggle/card_choice.ipynb) |
 | Reproduce the demo or test browser behavior | [Practice engine](simulator/README.md) · [Browser checks](web/QA.md) |
 | Check data provenance and usage restrictions | [Source audit](research/audit/audit.md) |
@@ -37,7 +40,7 @@ For a first evaluation, I'll play 50 matches against one fixed bot version under
 
 ## Run the offline checks and demo
 
-For all tests, install Node.js 20+ and PowerShell 7.4+ (`pwsh`). In a second terminal at the project root, set up the Windows Python environment once. The installation downloads [PyAV and Pillow](vision/requirements.txt) for video processing and scikit-learn for the notebook test. The checks and demo run offline.
+For all tests, install Node.js 20+ and PowerShell 7.4+ (`pwsh`). In a second terminal at the project root, set up the Windows Python environment once. The installation downloads [PyAV, Pillow and NumPy](vision/requirements.txt) for video processing and scikit-learn for the notebook test. The checks and demo run offline.
 
 ```powershell
 python -m venv .venv
@@ -76,7 +79,7 @@ Presets are reusable in this browser. The selection carries over when you open a
 
 1. Select **Gameplay review**. Use **Open video** for playback and **Save local copy** to archive the original file, including any audio. The server accepts MP4, WebM, MOV and Ogg video up to 2 GiB. Playback depends on browser codec support.
 2. For a shared window, **Watch live screen** only previews it. **Record screen** captures the selected window without audio. Choose only content you have permission to save. Use **Stop sharing** and wait for **Saved**. The browser buffers the clip until recording stops or reaches about 256 MiB. Closing the page early can lose footage.
-3. Mark each decision at the action time. Label player, card, placement and visible elixir. Check approximate live markers against the replay after stopping. Allow one match per recording.
+3. Save one match per clip. For automatic recognition, leave the four cards, next draw and elixir track visible. After **Saved**, launch [Vision.cmd](Vision.cmd) and follow the [calibration guide](vision/README.md). No manual timestamps are required. For manual review, mark each decision at its action time and check live markers against the replay.
 4. For saved sessions, note the ID. Marker edits autosave under that ID. Wait for the save confirmation or use **Retry save**. Opening another file starts a fresh session. For view-only sessions, **Export JSON** preserves markers before you leave.
 
 ## Data flow
@@ -91,6 +94,8 @@ The local server creates folders on first use under `local_data/`. Keep this dir
 | `live_sessions/` | Saved screen captures |
 | `annotations/` | One editable marker JSON per saved session, up to 2 MiB per request |
 | `extracted_frames/` | Per-session PNGs, timing manifest, video digest and manual labels |
+| `vision_profiles/` | Per-deck layout, meter colors and private card reference crops |
+| `vision_runs/` | Separate scan results, review images and explicitly confirmed labels |
 | `match_results/` | One JSON per newly completed human game while connected. Browser totals remain separate and previous results are not backfilled. |
 
 ```mermaid
@@ -98,10 +103,14 @@ flowchart TD
     A[Local recording] --> C[Gameplay review]
     B[Shared window] --> C
     C --> D[Timestamped manual markers]
+    C --> O[Saved match with deck]
+    O --> P[Calibrated HUD scan]
+    P --> Q[Confirm individual plays]
+    Q --> L[Local training and validation ZIP]
     D -->|Save locally| E[Video and annotations]
     E --> J[Extract pre-play frames]
     J --> K[Manual labels and review]
-    K --> L[Local training and validation ZIP]
+    K --> L
     M[Human vs Ember] --> N[Browser record and local result files]
     F[Two scripted bots] --> G[Practice simulation]
     G --> H[Elixir chart and play log]

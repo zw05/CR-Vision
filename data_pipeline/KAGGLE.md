@@ -21,13 +21,13 @@ Leave `deck` absent for the built-in Hog 2.6 preset. Eight distinct names and in
 
 ## Review the sessions
 
-1. Finish marking the footage before extracting frames. For each session, check `local_data/annotations/<match_id>.json` and `local_data/extracted_frames/<match_id>/manifest.json`. Use one canonical recording per match. Keep alternate clips and re-encodings together.
-2. Check the perspective and elapsed time of each extracted image. Use `python -B -m vision.label --help` and the [labeling guide](../vision/README.md) to save each usable frame as `<row>.json` next to its PNG. Use the original one-based annotation row. Never use a later image to infer hidden cards. Leave uncertain labels missing.
+1. Use one canonical recording per match. Keep alternate clips and re-encodings together. For [automatic scans](../vision/README.md#review-detections), verify and confirm individual plays, then use **Copy review IDs**. Add the resulting `match_id` and `vision_run` fields together to that match's entry below. The exporter reads the selected run's annotation snapshot and confirmed labels only. It counts untouched proposals as `unconfirmed`.
+2. For manually labeled matches, omit `vision_run`. Use `python -B -m vision.label --help` and the [manual guide](../vision/README.md#manual-alternative-for-saved-dashboard-matches) to save each usable frame as `<row>.json` next to its PNG. Use the original one-based annotation row. Never infer hidden cards from a later image. A dataset may combine manual and automatic sources across different matches.
 3. Create `local_data/reviewed.json` using the example below. Replace the identifiers with your own. Include only sessions you have reviewed and have permission to use for training. Keep this file local. The flags record your decision and cannot verify permission.
 
 ```json
 [
-  {"match_id":"match_a","authorized":true,"reviewed":true,"split":"train","player_id":"p1","duplicate_id":"game_a"},
+  {"match_id":"match_a","vision_run":"0123456789abcdef0123456789abcdef","authorized":true,"reviewed":true,"split":"train","player_id":"p1","duplicate_id":"game_a"},
   {"match_id":"match_b","authorized":true,"reviewed":true,"split":"validation","player_id":"p2","duplicate_id":"game_b"},
   {"match_id":"match_c","authorized":true,"reviewed":true,"split":"test","player_id":"p3","duplicate_id":"game_c"}
 ]

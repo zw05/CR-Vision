@@ -31,7 +31,14 @@ def approved(root, entries, within_player):
             raise ValueError(f"invalid or repeated match_id: {match}")
         seen.add(match.lower())
         folder = root / "extracted_frames" / match
+        run = item.get("vision_run")
+        if "vision_run" in item:
+            if not isinstance(run, str) or not re.fullmatch("[0-9a-f]{32}", run):
+                raise ValueError("invalid vision_run")
+            folder = root / "vision_runs" / match / run
         manifest = read(folder / "manifest.json")
+        if run and manifest.get("schema") != "vision.v1":
+            raise ValueError("unknown vision run format")
         digest = manifest["video_sha256"]
         if not re.fullmatch("[a-fA-F0-9]{64}", digest):
             raise ValueError(f"{match} needs a video SHA-256 digest")
@@ -47,11 +54,11 @@ def approved(root, entries, within_player):
             elif groups.setdefault(key, split) != split:
                 raise ValueError(f"{field} crosses splits")
         if split != "test":
-            yield match, split, folder, manifest["frames"]
+            yield match, split, folder, manifest["frames"], run
 
 
-def samples(root, match, folder, frames, skipped):
-    source = read(root / "annotations" / f"{match}.json")
+def samples(root, match, folder, frames, skipped, run):
+    source = read(folder / "annotations.json" if run else root / "annotations" / f"{match}.json")
     if source["source"] not in ("recording", "live-screen"):
         raise ValueError(f"{match} requires gameplay review annotations")
     by_row = {}
@@ -72,9 +79,11 @@ def samples(root, match, folder, frames, skipped):
         elif action == "Wait":
             skipped["wait"] += 1
         elif not path.exists():
-            skipped["unlabeled"] += 1
+            skipped["unconfirmed" if run else "unlabeled"] += 1
         else:
             label = read(path)
+            if run and (label.get("confirmed") is not True or label.get("deck_id") != key):
+                raise ValueError(f"{match} row {row}: missing vision confirmation or deck mismatch")
             if label.get("deck_id", key) != key:
                 raise ValueError(f"{match} row {row}: deck changed since labeling")
             frame = by_row.get(row)
@@ -97,8 +106,8 @@ def export(root, reviewed, output, within_player=False):
     decks = {}
     skipped = Counter()
     sessions = list(approved(root, read(reviewed), within_player))
-    for match, split, folder, frames in sessions:
-        for key, deck, row in samples(root, match, folder, frames, skipped):
+    for match, split, folder, frames, run in sessions:
+        for key, deck, row in samples(root, match, folder, frames, skipped, run):
             decks[key] = deck
             splits[split].append(row)
     counts = {name: len(rows) for name, rows in splits.items()}

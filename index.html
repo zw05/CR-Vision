@@ -511,7 +511,7 @@ async function saveLocal(){
       await postLocal("annotations/"+sessionId,JSON.stringify(annotations()));
     }while(sent!==revision);
     dirty=false;
-    $("session").textContent="Saved · "+sessionId+" · Marker edits autosave";
+    $("session").textContent="Saved · "+sessionId+" · Marker edits autosave. Open Vision.cmd in the project folder to scan this match.";
     $("copy").hidden=true;
   }catch(error){
     $("session").textContent="Local save incomplete. "+error.message+" · Retry before leaving.";
@@ -624,7 +624,7 @@ function switchMode(review){
   $("videoTab").setAttribute("aria-pressed",String(review));
   $("simTab").setAttribute("aria-pressed",String(!review));
   $("title").textContent=review?"Gameplay review":"Live simulation";
-  $("caption").textContent=review?"Select your deck · Manual annotations":simulationCaption();
+  $("caption").textContent=review?"Select your deck · Save for local analysis or mark plays manually":simulationCaption();
   $("foot").textContent=review?"Use footage you have permission to save. Live markers use elapsed time and need review.":"Practice rules · Four cards in hand, eight in rotation. Dim cards cost more elixir than the player has. Neither bot is trained.";
   if(!review)render();
 }
