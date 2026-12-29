@@ -1,0 +1,12 @@
+{
+  "match_id": "synthetic-web", "row": 3, "actor": "Player",
+  "t_ms": 12300, "size": [720, 1280],
+  "hand": [
+    {"x": 120, "value": "Cannon", "confidence": 1, "missing_reason": null},
+    {"x": 240, "value": null, "confidence": 0, "missing_reason": "obscured"},
+    {"x": 360, "value": "Ice Spirit", "confidence": 1, "missing_reason": null},
+    {"x": 480, "value": "Fireball", "confidence": 1, "missing_reason": null}
+  ],
+  "next_card": {"value": "Skeletons", "confidence": 1, "missing_reason": null},
+  "elixir": {"value": 5, "confidence": 1, "missing_reason": null}
+}

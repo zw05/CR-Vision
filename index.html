@@ -65,6 +65,7 @@ footer{margin:18px 0}
 label{display:grid;gap:4px;color:var(--dim);font-size:13px}
 label>*{color:white}
 #review .pad{display:grid;gap:12px}
+#collection{overflow-wrap:anywhere}
 #notes button{text-align:left;flex:1;overflow-wrap:anywhere}
 [hidden]{display:none!important}
 @media(max-width:850px){.layout{grid-template-columns:1fr}.stack{gap:14px}.title{margin:20px 0}header{height:60px}.score{padding:10px}.controls{gap:6px;padding:10px}.score b,.score span{font-size:12px}.score strong{font-size:15px}.pad{padding:16px}.controls button,.controls select{padding:7px 10px}.tag{font-size:11px}}
@@ -90,12 +91,13 @@ label>*{color:white}
 </div>
 <canvas width="1280" height="720" id="board" aria-label="Top and bottom routes between Azure and Ember bases"></canvas>
 <div class="controls">
+<button id="mode">Play vs bot</button>
 <button id="toggle" class="primary">Pause</button><button id="restart">Restart</button>
 <select id="speed" aria-label="Playback speed"><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
 <span id="status" class="tag end" role="status">Live</span>
 </div>
 </div>
-<div class="panel pad">
+<div class="panel pad" id="spectator">
 <div class="row"><h2>Elixir history</h2><small class="end blue">● Azure</small><small class="red">● Ember</small></div>
 <canvas width="1100" height="155" id="history" aria-label="Both players' actual elixir over the last 30 simulated seconds"></canvas>
 <small>Last 30 seconds · Spectator view</small>
@@ -106,8 +108,18 @@ label>*{color:white}
 <div class="row"><h2>Hand & cycle</h2><select class="end" id="team" aria-label="Inspect player"><option value="0">Azure</option><option value="1">Ember</option></select></div>
 <div class="row" style="margin-top:14px"><span class="eyebrow">Elixir</span><strong class="end" id="amount" style="color:var(--violet)"></strong></div>
 <div id="energy"><i id="charge"></i></div>
-<span class="eyebrow">Current hand</span><div id="hand"></div>
+<div id="routes" hidden>
+<label>Deploy on<select id="route"><option value="0">North · top</option><option value="1">South · bottom</option></select></label>
+<small id="prompt"></small>
+</div>
+<div id="hand"></div>
 <div class="row"><small>Next draw</small><strong id="next" class="end"></strong></div>
+</div>
+<div class="panel pad" id="record" hidden>
+<h2>Ember · Bot record</h2>
+<p id="stats" role="status"></p>
+<small id="storage"></small>
+<small id="mirror" role="status"></small>
 </div>
 <div class="panel pad">
 <div class="row"><h2>Play log</h2><button class="end" id="export">Export JSON</button></div>
@@ -120,7 +132,11 @@ label>*{color:white}
 <video id="video" controls playsinline muted></video>
 <div class="controls"><button class="primary" id="open">Open video</button><input type="file" id="file" accept="video/*" hidden>
 <button id="share">Watch live screen</button><button id="stop" hidden>Stop sharing</button></div>
-<p id="hint" class="pad" role="status">Choose a recording or share a window showing gameplay. No footage is uploaded.</p>
+<div class="controls" id="collection" hidden>
+<button id="copy" disabled>Save local copy</button><button id="capture" hidden>Record screen</button>
+<small id="session" role="status">Copy an open video or record without audio to save footage and markers in local_data.</small>
+</div>
+<p id="hint" class="pad" role="status">Open a video or watch a screen without saving footage.</p>
 </div>
 <div class="panel pad">
 <h2>Mark a decision</h2>
@@ -132,7 +148,7 @@ label>*{color:white}
 <label>Elixir before play<input id="cost" type="number" min="0" max="10" step="any" placeholder="Unknown" style="width:100%"></label></div>
 <button id="mark" class="primary" disabled>Mark current time</button>
 <div class="row"><h2>Annotations</h2><button id="save" class="end" disabled>Export JSON</button></div>
-<small id="noteHint">Select a recording marker to jump back to it. Export before closing the page.</small>
+<small id="noteHint">Select a recording marker to jump back to it. Export or confirm a local save before closing.</small>
 <div id="notes"></div></div>
 </section>
 <footer id="foot">Practice rules · Four cards in hand, eight in rotation. Dim cards cost more elixir than the player has. Neither bot is trained.</footer>
@@ -151,9 +167,17 @@ const deck = [
   ["Spire", 3, 108, 0, 20, 24, .95, "M4 26h24L21 5H11z M12 20h8M14 14h4"],
   ["Wing", 2, 37, 7, 8, 16, 1, "M3 7l12 7L29 6l-5 13-8 7-8-7z"]
 ].map(([name,cost,hp,speed,range,damage,period,icon])=>({name,cost,hp,speed,range,damage,period,icon}));
-function start(){
+function start(human=false){
+  const orders=[[0,1,2,3,4,5,6,7],[2,7,0,6,1,3,5,4]];
+  if(human)for(const order of orders){
+    for(let i=order.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [order[i],order[j]]=[order[j],order[i]];
+    }
+  }
   return {tick:0,events:[],units:[],effects:[],history:[[5,5]],result:"",
-    players:[[0,1,2,3,4,5,6,7],[2,7,0,6,1,3,5,4]].map((order,i)=>({
+    opening:human?orders.map(order=>order.join("")).join("-"):null,
+    players:orders.map((order,i)=>({
       name:i?"Ember":"Azure",hp:750,elixir:5,hand:order.slice(0,4),queue:order.slice(4),ready:5+i*7
     }))};
 }
@@ -185,12 +209,12 @@ function play(s,side,{id,lane}){
   }
   p.ready=s.tick+20;
 }
-function step(s){
+function step(s,move=null){
   if(s.result) return;
   s.tick++;
   for(const p of s.players) p.elixir=Math.min(10,p.elixir+(s.tick<=600?1:2)/28);
   // Select both actions before either player sees the other's move.
-  const moves=s.players.map((p,i)=>s.tick>=p.ready && decide(s,i));
+  const moves=s.players.map((p,i)=>s.tick>=p.ready && (s.opening && i===0?move:decide(s,i)));
   moves.forEach((m,i)=>{if(m)play(s,i,m)});
   s.effects=s.effects.filter(e=>e.end>s.tick);
   s.units=s.units.filter(u=>u.hp>0 && u.expiry>s.tick);
@@ -213,7 +237,7 @@ function step(s){
   updates.forEach(f=>f());
   s.units=s.units.filter(u=>u.hp>0);
   for(const p of s.players) p.hp=Math.max(p.hp,0);
-  if(s.tick%5===0)s.history.push(s.players.map(p=>p.elixir));
+  if(!s.opening && s.tick%5===0)s.history.push(s.players.map(p=>p.elixir));
   const [a,b]=s.players;
   if(!a.hp || !b.hp || s.tick>=900) s.result=a.hp===b.hp?"Draw":(a.hp>b.hp?a.name:b.name)+" wins";
 }
@@ -307,8 +331,48 @@ function chart(s){
   });
 }
 let game=start(), running=true, previous=0,acc=0,handKey="",feedCount=-1;
+let human=false,pending=null;
+let localServer=false;
+async function postLocal(path,body,type="application/json"){
+  const response=await fetch("/api/"+path,{method:"POST",mode:"same-origin",redirect:"error",
+    headers:{"X-CR-Vision":"1","Content-Type":type},body});
+  const result=await response.json();
+  if(!response.ok || !result.id)throw Error(result.error || "Save failed");
+  return result.id;
+}
+const botVersion="ember-v1", resultsKey="cr-vision.matches."+botVersion;
+function updateRecord(){
+  let match;
+  if(game.result){
+    const outcome=game.result==="Draw"?"draw":game.result==="Ember wins"?"win":"loss";
+    match={botVersion,opening:game.opening,botSide:"Ember",outcome};
+    if(localServer){
+      $("mirror").textContent=" · Saving result…";
+      postLocal("match_results",JSON.stringify(match)).then(
+        ()=>$("mirror").textContent=" · Last result saved in local_data",
+        ()=>$("mirror").textContent=" · Last result missing from local_data");
+    }
+  }
+  try{
+    const matches=JSON.parse(localStorage.getItem(resultsKey)??"[]");
+    if(!Array.isArray(matches) || matches.some(m=>!["win","loss","draw"].includes(m?.outcome)))throw Error();
+    if(match){
+      matches.push(match);
+      localStorage.setItem(resultsKey,JSON.stringify(matches));
+    }
+    const wins=matches.filter(m=>m.outcome==="win").length;
+    const draws=matches.filter(m=>m.outcome==="draw").length;
+    const n=matches.length;
+    const rate=n?(100*wins/n).toFixed(1)+"% wins":"No matches yet";
+    $("stats").textContent=rate+" · "+wins+" W / "+(n-wins-draws)+" L / "+draws+" D";
+    $("storage").textContent=botVersion+" · "+n+" completed in this browser";
+  }catch{
+    $("stats").textContent="Local record unavailable";
+    $("storage").textContent=game.result?"Browser storage failed.":"Check browser storage before playing.";
+  }
+}
 function render(){
-  const s=game,p=s.players[+$("team").value];
+  const s=game,p=s.players[human?0:+$("team").value];
   paint(s);
   $("clock").textContent=clock(Math.ceil(90-s.tick/10));
   $("phase").textContent=(s.tick>=600?"2×":"1×")+" elixir";
@@ -318,12 +382,24 @@ function render(){
   });
   $("charge").style.width=p.elixir*10+"%";
   $("amount").textContent=p.elixir.toFixed(1)+" / 10";
-  const key=[p.name,...p.hand,Math.floor(p.elixir)].join(",");
+  const ready=running && !pending && s.tick>=p.ready;
+  const key=[p.name,...p.hand,Math.floor(p.elixir),human && ready].join(",");
   if(key!==handKey){
-    $("hand").innerHTML=p.hand.map(id=>{
-      const c=deck[id];
-      return '<div class="tile '+(c.cost>p.elixir?"lock":"")+'"><span>'+c.cost+'</span><svg viewBox="0 0 32 32"><path d="'+c.icon+'"/></svg>'+c.name+'</div>';
-    }).join("");
+    $("hand").replaceChildren();
+    for(const id of p.hand){
+      const c=deck[id], tile=document.createElement(human?"button":"div");
+      tile.className="tile"+(c.cost>p.elixir?" lock":"");
+      tile.innerHTML='<span>'+c.cost+'</span><svg viewBox="0 0 32 32"><path d="'+c.icon+'"/></svg>'+c.name;
+      if(human){
+        tile.disabled=!ready || c.cost>p.elixir;
+        tile.onclick=()=>{
+          if(tile.disabled || pending || !running)return;
+          pending={id,lane:Number($("route").value)};
+          render();
+        };
+      }
+      $("hand").append(tile);
+    }
     $("next").textContent=deck[p.queue[0]].name;
     handKey=key;
   }
@@ -334,20 +410,38 @@ function render(){
     ).join("")||"<small>Waiting for the first play…</small>";
   }
   $("status").textContent=s.result||(running?"Live":"Paused");
-  $("toggle").textContent=s.result?"Replay":running?"Pause":"Play";
-  chart(s);
+  $("toggle").textContent=s.result?(human?"New match":"Replay"):running?"Pause":"Play";
+  if(human){
+    $("prompt").textContent=s.result || (!running?"Press Play to begin or resume.":pending?"Deploying…":
+      ready?"Tap a card to deploy or wait for elixir.":"Ready in "+((p.ready-s.tick)/10).toFixed(1)+"s");
+  }else chart(s);
 }
-function reset(){game=start();feedCount=-1;handKey="";running=true;acc=0;render()}
+function reset(){
+  game=start(human);pending=null;feedCount=-1;handKey="";running=!human;acc=0;
+  if(human)updateRecord();
+  render();
+}
+$("mode").onclick=()=>{
+  human=!human;
+  $("caption").textContent=simulationCaption();
+  $("mode").textContent=human?"Watch bots":"Play vs bot";
+  $("routes").hidden=$("record").hidden=!human;
+  $("team").hidden=$("spectator").hidden=$("speed").hidden=$("export").hidden=human;
+  reset();
+};
 $("toggle").onclick=()=>{if(game.result)return reset();running=!running;render()};
 $("restart").onclick=reset;
 $("team").onchange=render;
 window.addEventListener("resize",render);
 function frame(t){
   if(running&&!$("sim").hidden){
-    acc+=Math.min(200,t-previous)*Number($("speed").value);
+    acc+=Math.min(200,t-previous)*(human?1:Number($("speed").value));
     if(acc>=100){
-      while(acc>=100){step(game);acc-=100}
-      if(game.result)running=false;
+      while(acc>=100 && !game.result){step(game,pending);pending=null;acc-=100}
+      if(game.result){
+        running=false;
+        if(human)updateRecord();
+      }
       render();
     }
   }
@@ -361,9 +455,61 @@ function download(data,name){
   a.download="CR-Vision-"+name+".json";a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
-$("export").onclick=()=>download({source:"scripted-practice-v1",seconds:game.tick/10,result:game.result||null,plays:game.events},"practice");
+$("export").onclick=()=>{if(!human)download({source:"scripted-practice-v1",seconds:game.tick/10,result:game.result||null,plays:game.events},"practice")};
 const video=$("video");
-let notes=[],source="",dirty=false,stream=null,videoURL="";
+let notes=[],source="",dirty=false,stream=null,videoURL="",reviewSession=0;
+let media=null,sessionId="",saving=false,revision=0,selecting=false,recorder=null,liveStart=0;
+const canShare=!!navigator.mediaDevices?.getDisplayMedia;
+const sessionHint="Copy an open video or record without audio to save footage and markers in local_data.";
+function sourceControls(){
+  const busy=!!(selecting || stream || recorder || saving);
+  $("open").disabled=busy;
+  $("share").disabled=$("capture").disabled=busy || !canShare;
+  $("copy").disabled=busy || !media && !sessionId;
+}
+if(window.location?.hostname==="127.0.0.1"){
+  fetch("/api/status",{redirect:"error"}).then(r=>r.ok && r.json()).then(status=>{
+    if(!status?.ok)return;
+    localServer=true;
+    $("collection").hidden=false;
+    $("capture").hidden=!canShare || typeof MediaRecorder==="undefined";
+    sourceControls();
+  }).catch(()=>{});
+}
+function annotations(){
+  return {source,skill:$("skill").value,annotations:notes.slice().sort((a,b)=>a.seconds-b.seconds)};
+}
+async function saveLocal(){
+  if(saving || !localServer)return;
+  saving=true;sourceControls();
+  $("session").textContent="Saving to local_data… Keep this tab open.";
+  try{
+    if(!sessionId){
+      sessionId=await postLocal(source==="recording"?"recordings":"live_sessions",media,media.type);
+      media=null;
+    }
+    // Edits during a save must reach disk after the earlier snapshot.
+    let sent;
+    do{
+      sent=revision;
+      await postLocal("annotations/"+sessionId,JSON.stringify(annotations()));
+    }while(sent!==revision);
+    dirty=false;
+    $("session").textContent="Saved · "+sessionId+" · Marker edits autosave";
+    $("copy").hidden=true;
+  }catch(error){
+    $("session").textContent="Local save incomplete. "+error.message+" · Retry before leaving.";
+    $("copy").hidden=false;$("copy").textContent="Retry save";
+  }finally{
+    saving=false;sourceControls();
+  }
+}
+$("copy").onclick=saveLocal;
+function edited(){
+  revision++;
+  dirty=true;
+  if(sessionId)saveLocal();
+}
 for(const name of ["Hog Rider","Musketeer","Cannon","Fireball","The Log","Ice Golem","Ice Spirit","Skeletons","Wait"]){
   const opt=document.createElement("option");opt.value=name;$("cards").append(opt);
 }
@@ -375,15 +521,19 @@ function release(){
   video.pause();video.srcObject=null;video.removeAttribute("src");video.load();
   $("stop").hidden=true;$("mark").disabled=true;
 }
+function simulationCaption(){
+  return human?"You · Azure vs Ember · Scripted bot":"Two scripted opponents · Original practice arena";
+}
 function switchMode(review){
+  if(!review)reviewSession++;
   if(!review && stream)stopLive();
   if(!review)video.pause();
   $("review").hidden=!review;$("sim").hidden=review;
   $("videoTab").setAttribute("aria-pressed",String(review));
   $("simTab").setAttribute("aria-pressed",String(!review));
   $("title").textContent=review?"Gameplay review":"Live simulation";
-  $("caption").textContent=review?"2.6 Hog Cycle · Manual annotations":"Two scripted opponents · Original practice arena";
-  $("foot").textContent=review?"Local viewing only · No screen recording, automatic detection or game controls.":"Practice rules · Four cards in hand, eight in rotation. Dim cards cost more elixir than the player has. Neither bot is trained.";
+  $("caption").textContent=review?"2.6 Hog Cycle · Manual annotations":simulationCaption();
+  $("foot").textContent=review?"Use footage you have permission to save. Live markers use elapsed time and need review.":"Practice rules · Four cards in hand, eight in rotation. Dim cards cost more elixir than the player has. Neither bot is trained.";
   if(!review)render();
 }
 $("videoTab").onclick=()=>switchMode(true);
@@ -395,59 +545,117 @@ function showNotes(){
     const row=document.createElement("div");row.className="entry";
     const jump=document.createElement("button"),del=document.createElement("button");
     jump.textContent=clock(item.seconds)+" · "+item.player+" · "+item.action+" · "+item.lane;
-    jump.disabled=source!=="recording";
+    jump.disabled=!videoURL;
     jump.onclick=()=>{video.pause();video.currentTime=item.seconds};
     del.textContent="×";del.setAttribute("aria-label","Remove "+item.action+" at "+clock(item.seconds));
-    del.onclick=()=>{notes.splice(notes.indexOf(item),1);dirty=notes.length>0;showNotes()};
+    del.onclick=()=>{notes.splice(notes.indexOf(item),1);edited();showNotes()};
     row.append(jump,del);$("notes").append(row);
   }
 }
 function begin(kind){
   release();source=kind;notes=[];dirty=false;showNotes();$("skill").value="Unknown";
+  media=null;sessionId="";liveStart=0;
+  $("session").textContent=sessionHint;
+  $("copy").hidden=false;$("copy").textContent="Save local copy";
+  $("action").value="";$("cost").value="";$("lane").value="Unknown";$("player").value="Player";
 }
-const changeOK=()=>!dirty||confirm("Discard unexported annotations and switch sources?");
+const unsaved=()=>dirty || (source==="live-screen" && media);
+const changeOK=()=>!saving && !recorder && (!unsaved() || confirm("Discard unsaved data and switch sources?"));
 $("open").onclick=()=>{if(changeOK())$("file").click()};
 $("file").onchange=()=>{
   const file=$("file").files[0];if(!file)return;
-  begin("recording");videoURL=URL.createObjectURL(file);video.src=videoURL;
+  begin("recording");media=file;sourceControls();videoURL=URL.createObjectURL(file);video.src=videoURL;
   $("file").value="";$("hint").textContent="Pause on a decision, enter its details and mark the time.";
 };
 video.onloadedmetadata=()=>{$("mark").disabled=false};
-video.onerror=()=>{if(videoURL)$("hint").textContent="Cannot play this file. Try another browser-supported video."};
+video.onerror=()=>{
+  if(!videoURL)return;
+  $("mark").disabled=true;
+  $("hint").textContent="Cannot play this file. Try another browser-supported video.";
+};
 function stopLive(){
+  if(recorder?.state==="recording")recorder.stop();
   release();$("hint").textContent="Sharing ended. Your markers are still available to export.";
+  sourceControls();
 }
 $("stop").onclick=stopLive;
-if(!navigator.mediaDevices?.getDisplayMedia){
+if(!canShare){
   $("share").disabled=true;
   $("hint").textContent="Open a local video. For live viewing, use a supporting desktop browser on localhost or HTTPS.";
 }
-$("share").onclick=async()=>{
+function recordScreen(){
+  const chunks=[];
+  let bytes=0,failed=false;
+  const active=new MediaRecorder(stream,{videoBitsPerSecond:4000000});
+  active.onerror=()=>{failed=true;$("session").textContent="Recording error. Checking for usable video…"};
+  active.ondataavailable=e=>{
+    if(e.data.size)chunks.push(e.data);
+    bytes+=e.data.size;
+    if(bytes>=256*1024*1024 && stream)stopLive();
+  };
+  active.onstop=()=>{
+    recorder=null;
+    if(stream)stopLive();
+    if(!bytes){
+      $("session").textContent="No video captured. Export your markers.";
+      sourceControls();return;
+    }
+    media=new Blob(chunks,{type:chunks[0].type || active.mimeType});
+    videoURL=URL.createObjectURL(media);video.src=videoURL;
+    $("hint").textContent=failed?"Recording error. Only a partial clip may be available. Verify before using.":
+      "Replay the captured clip to check marker times. Seeking depends on browser support.";
+    showNotes();
+    saveLocal();
+  };
+  liveStart=video.currentTime;
+  active.start(1000);
+  recorder=active;
+  $("session").textContent="● Recording without audio · Stop sharing to save · Stops at 256 MiB";
+}
+async function share(record){
   if(!changeOK())return;
+  const requestedSession=reviewSession,requestedRevision=revision;
+  selecting=true;sourceControls();
   try{
     const selected=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+    if(requestedSession!==reviewSession || requestedRevision!==revision){
+      selected.getTracks().forEach(track=>track.stop());
+      return;
+    }
     begin("live-screen");stream=selected;video.srcObject=stream;
     stream.getVideoTracks()[0].onended=()=>{if(stream===selected)stopLive()};
-    $("stop").hidden=false;$("hint").textContent="Live view only. Screen markers use elapsed stream time. No video is stored.";
+    $("stop").hidden=false;
+    if(record){
+      try{recordScreen()}
+      catch{
+        stopLive();$("hint").textContent="Recording unavailable. Sharing stopped.";return;
+      }
+    }
+    $("hint").textContent=record?"Recording the selected screen. Keep this tab open until saved.":"Live view only. No video is stored.";
     await video.play();
   }catch{
     if(stream)$("hint").textContent="Use the video controls to play or stop sharing.";
     else $("hint").textContent="Sharing did not start. Try again or open a recording.";
+  }finally{
+    selecting=false;sourceControls();
   }
-};
+}
+$("share").onclick=()=>share(false);
+$("capture").onclick=()=>share(true);
 $("mark").onclick=()=>{
   if(!$("action").value.trim()){$("action").focus();return}
   if(!$("cost").reportValidity())return;
-  notes.push({seconds:+video.currentTime.toFixed(3),player:$("player").value,action:$("action").value.trim(),
+  const seconds=Math.max(0,video.currentTime-(stream?liveStart:0));
+  notes.push({seconds:+seconds.toFixed(3),player:$("player").value,action:$("action").value.trim(),
     lane:$("lane").value,elixir:$("cost").value===""?null:Number($("cost").value)});
-  dirty=true;showNotes();$("action").value="";$("cost").value="";$("lane").value="Unknown";
+  edited();showNotes();$("action").value="";$("cost").value="";$("lane").value="Unknown";
 };
 $("save").onclick=()=>{
-  download({source,skill:$("skill").value,annotations:notes.slice().sort((a,b)=>a.seconds-b.seconds)},"annotations");
+  download(annotations(),"annotations");
   dirty=false;
 };
-$("skill").onchange=()=>{if(notes.length)dirty=true};
-window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=true}});
+$("skill").onchange=()=>{if(source)edited()};
+window.addEventListener("beforeunload",e=>{if(unsaved() || recorder || saving){e.preventDefault();e.returnValue=true}});
 window.addEventListener("pagehide",()=>{if(stream)stopLive()});
 </script>
 </body>

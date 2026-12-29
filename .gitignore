@@ -1,0 +1,19 @@
+local_data/
+.env
+.venv/
+__pycache__/
+*.pyc
+*.mp4
+*.webm
+*.mov
+*.ogv
+kaggle.json
+.ipynb_checkpoints/
+cr-vision*.zip
+*.pkl
+*.pickle
+# Extracted local review package
+/patches/
+/reports/
+/examples/
+/START_HERE.md

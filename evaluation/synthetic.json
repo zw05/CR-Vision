@@ -1,0 +1,13 @@
+[
+  {"source":"synthetic","match_id":"m1","player_id":"a","duplicate_id":"clip0","skill":"Casual","t_ms":12400,"frame_ms":12300,"hand":["Hog Rider","Cannon","Ice Spirit","Fireball"],"next_card":"Skeletons","elixir":5,"action":"Hog Rider"},
+  {"source":"synthetic","match_id":"m2","player_id":"a","duplicate_id":"clip1","skill":"Casual","t_ms":12400,"frame_ms":12300,"hand":["The Log","Skeletons","Hog Rider","Cannon"],"next_card":"Ice Golem","elixir":4,"action":"Hog Rider"},
+  {"source":"synthetic","match_id":"m3","player_id":"b","duplicate_id":"clip2","skill":"Competitive","t_ms":12400,"frame_ms":12300,"hand":["Fireball","Ice Golem","Hog Rider","Musketeer"],"next_card":"Skeletons","elixir":6,"action":"Hog Rider"},
+  {"source":"synthetic","match_id":"m4","player_id":"c","duplicate_id":"clip3","skill":"Competitive","t_ms":12400,"frame_ms":12300,"hand":["The Log","Skeletons","Hog Rider","Cannon"],"next_card":"Ice Golem","elixir":3,"action":"Cannon"},
+  {"source":"synthetic","match_id":"m5","player_id":"d","duplicate_id":"clip4","skill":"Unknown","t_ms":12400,"frame_ms":12300,"hand":["Hog Rider","Cannon","Ice Spirit","Fireball"],"next_card":"Skeletons","elixir":2,"action":"Ice Spirit"},
+  {"source":"synthetic","match_id":"m6","player_id":"e","duplicate_id":"clip5","skill":"Casual","t_ms":12400,"frame_ms":12300,"hand":["Hog Rider","Cannon","Ice Spirit","Fireball"],"next_card":"Skeletons","elixir":3,"action":"Cannon"},
+  {"source":"synthetic","match_id":"m7","player_id":"f","duplicate_id":"clip6","skill":"Competitive","t_ms":12400,"frame_ms":12300,"hand":["Hog Rider","Cannon","Ice Spirit","Fireball"],"next_card":"Skeletons","elixir":6,"action":"Fireball"},
+  {"source":"synthetic","match_id":"m8","player_id":"g","duplicate_id":"clip7","skill":"Unknown","t_ms":12400,"frame_ms":12300,"hand":["Fireball","Ice Golem","Hog Rider","Musketeer"],"next_card":"Skeletons","elixir":5,"action":"Hog Rider"},
+  {"source":"synthetic","match_id":"m9","player_id":"h","duplicate_id":"clip8","skill":"Casual","t_ms":12400,"frame_ms":12300,"hand":["Hog Rider","Cannon","Ice Spirit","Fireball"],"next_card":"Skeletons","elixir":0,"action":"Wait"},
+  {"source":"synthetic","match_id":"m10","player_id":"i","duplicate_id":"clip9","skill":"Competitive","t_ms":12400,"frame_ms":12300,"hand":["The Log","Skeletons","Hog Rider","Cannon"],"next_card":"Ice Golem","elixir":4,"action":"Hog Rider"},
+  {"source":"synthetic","match_id":"m11","player_id":"j","duplicate_id":"clip10","skill":"Casual","t_ms":12400,"frame_ms":12300,"hand":["Hog Rider","Cannon","Ice Spirit","Fireball"],"next_card":"Skeletons","elixir":1,"action":"Ice Spirit"}
+]

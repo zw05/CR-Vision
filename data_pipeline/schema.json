@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "decision.v1 dashboard import row",
+  "type": "object",
+  "required": ["schema", "match_id", "source", "skill", "t_ms", "actor", "obs", "target", "provenance", "training_eligible"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "decision.v1"},
+    "match_id": {"type": "string", "pattern": "\\S"},
+    "source": {"enum": ["recording", "live-screen", "scripted-practice-v1"]},
+    "skill": {"enum": ["Unknown", "Casual", "Competitive", "Professional"]},
+    "t_ms": {"type": "integer", "minimum": 0},
+    "actor": {"enum": ["Player", "Opponent", "Azure", "Ember"]},
+    "obs": {
+      "type": "object",
+      "required": ["hand", "next_card", "elixir", "board"],
+      "additionalProperties": false,
+      "properties": {
+        "hand": {"type": ["array", "null"], "minItems": 4, "maxItems": 4, "items": {"type": ["string", "null"]}},
+        "next_card": {"type": ["string", "null"]},
+        "elixir": {"type": ["number", "null"], "minimum": 0, "maximum": 10},
+        "board": {"type": ["object", "null"]}
+      }
+    },
+    "target": {
+      "type": "object",
+      "required": ["action", "delay_ms", "lane", "route"],
+      "additionalProperties": false,
+      "properties": {
+        "action": {"type": "string", "pattern": "\\S"},
+        "delay_ms": {"type": ["integer", "null"], "minimum": 0},
+        "lane": {"enum": [null, "Left", "Center", "Right"]},
+        "route": {"enum": [null, "North", "South"]}
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "required": ["row"],
+      "additionalProperties": false,
+      "properties": {"row": {"type": "integer", "minimum": 1}}
+    },
+    "training_eligible": {"const": false}
+  },
+  "if": {"properties": {"source": {"const": "scripted-practice-v1"}}},
+  "then": {
+    "properties": {
+      "actor": {"enum": ["Azure", "Ember"]},
+      "skill": {"const": "Unknown"},
+      "obs": {"properties": {"elixir": {"type": "number"}}},
+      "target": {"properties": {"lane": {"type": "null"}, "route": {"type": "string"}}}
+    }
+  },
+  "else": {
+    "properties": {
+      "actor": {"enum": ["Player", "Opponent"]},
+      "target": {"properties": {"route": {"type": "null"}}}
+    }
+  }
+}

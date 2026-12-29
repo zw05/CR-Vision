@@ -1,0 +1,9 @@
+{
+  "source": "scripted-practice-v1",
+  "seconds": 2,
+  "result": null,
+  "plays": [
+    {"seconds": 0.5, "player": "Azure", "card": "Anchor", "route": "North", "cost": 4, "before": 5.18, "after": 1.18},
+    {"seconds": 1.2, "player": "Ember", "card": "Dash", "route": "South", "cost": 2, "before": 5.43, "after": 3.43}
+  ]
+}

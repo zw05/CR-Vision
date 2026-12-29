@@ -1,20 +1,64 @@
 # CR-Vision
 
+**Project goal** — I want to play against a bot that can beat me in roughly **70–80% of our matches**.
+
 CR-Vision studies how players choose **what to play, where to place it and when to wait**. The first research question is whether recent card history helps predict a 2.6 Hog Cycle player's next move better than a single snapshot of the arena.
 
-**Current status** — The browser dashboard runs an original practice match and supports manual review of recordings or a shared window. Both practice opponents follow scripted rules. Model training, automated video analysis and recommendations are future work.
+The dashboard runs human and scripted matches and saves opt-in gameplay recordings locally. [Extract and label frames](vision/README.md), then [prepare reviewed examples for Kaggle](data_pipeline/KAGGLE.md). The first model predicts card choice from manually labeled snapshots. Automatic recognition, history models and learned arena play remain future work.
+
+## Quick start
+
+The dashboard and local server need Python 3.10+ and a modern browser. For video extraction, use Python 3.12 as tested below. Run the commands from PowerShell.
+
+```powershell
+git clone --branch integration/wave-1 https://github.com/zw05/CR-Vision.git
+Set-Location CR-Vision
+python -B local_server.py
+```
+
+Visit [the dashboard](http://127.0.0.1:8011/) and choose **Play vs bot** or **Gameplay review**. The server runs until you press Ctrl+C. If you already have the project, run just the last command from its root.
+
+| Task | Guide |
+| --- | --- |
+| Understand the server, file formats and recovery steps | [Local operations](docs/operations.md) |
+| Inspect an exported decision | [Import validation](data_pipeline/README.md) |
+| Prepare a recording for training | [Extract frames and label hands](vision/README.md) |
+| Build a dataset and train the first classifier | [Kaggle guide](data_pipeline/KAGGLE.md) · [Starter notebook](kaggle/card_choice.ipynb) |
+| Reproduce the demo or test browser behavior | [Practice engine](simulator/README.md) · [Browser checks](web/QA.md) |
+| Check data provenance and usage restrictions | [Source audit](research/audit/audit.md) |
+
+## How I'll measure progress
+
+The main measure is the bot's win rate against me. Card prediction accuracy and wins against scripted opponents are separate research metrics.
+
+For a first evaluation, I'll play 50 matches against one fixed bot version under consistent rules. I'll vary the openings, give both sides the same access to visible information, and record wins, losses and draws. The bot's win rate is its wins divided by all completed matches, including draws. The target is 35–40 bot wins in 50 matches. I'll repeat the evaluation with fresh matches to see whether the result holds.
+
+## Run the offline checks and demo
+
+For all tests, install Node.js 20+ and PowerShell 7.4+ (`pwsh`). In a second terminal at the project root, set up the Windows Python environment once. The installation downloads [PyAV and Pillow](vision/requirements.txt). The checks and demo run offline.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r vision/requirements.txt
+.\.venv\Scripts\python.exe -B check.py
+.\.venv\Scripts\python.exe -B -m evaluation.benchmark
+```
+
+`check.py` runs the smoke test, all unit suites and both imports, validates 44 rows and compares ordered results with the extracted examples when present. Without the decoder packages it skips the video integration test. Browser checks are separate. The benchmark writes `local_data/metrics.json` using only [synthetic decisions](evaluation/synthetic.json).
+
+Follow the [labeling guide](vision/README.md) to pair a player marker with a frame. The importer always leaves training eligibility false. The demo uses one labeled snapshot per fabricated match. The [fixed manifest](evaluation/splits.json) assigns whole matches before observations are built. Known player and duplicate IDs must stay together. Keep m10 and m11 locked for future testing.
+
+For m6, Hog Rider leads the training counts with three plays but costs four elixir. Only three are available. Cannon and Ice Spirit each occurred once, so the leftmost affordable tied card, Cannon, wins. The next draw is never selectable. The report counts scored validation examples by synthetic skill label. Wait is excluded from card accuracy. Timing and coordinates lack labels. This demo checks the pipeline and cannot measure human prediction quality.
 
 ## Run the dashboard
 
-Download [index.html](index.html) and open it in a modern browser. The page has no external dependencies. For local screen sharing, use a desktop browser that supports screen capture on localhost.
+Use the [quick start](#quick-start) for local collection. The loopback server serves only the dashboard and API. Avoid serving the entire project directory, which also contains private data. Opening [index.html](index.html) directly still supports playback and manual JSON downloads.
 
-```sh
-git clone https://github.com/zw05/CR-Vision.git
-cd CR-Vision
-python -m http.server 8000 --bind 127.0.0.1
-```
+### Play against Ember
 
-Open [the local dashboard](http://127.0.0.1:8000/). To check the simulation with Node.js, run `node test.cjs`.
+Choose **Play vs bot**, then **Play**. You control Azure. Select North or South and click an affordable card to deploy it. Wait to recharge elixir. Each play starts a two-second cooldown. **Restart** reshuffles both decks and pauses the new match. **Watch bots** returns to the scripted simulation.
+
+Use the same browser profile and local URL (including port) throughout a series. Browser storage holds the bot version, both opening orders, bot side and outcome for each finished match. Clearing site data clears this record. Restarts and spectator games do not count. For the first 50 completed matches against scripted Ember v1, the 70–80% target means 35–40 bot wins, including draws in the denominator.
 
 ### Simulation
 
@@ -24,23 +68,35 @@ Each side starts with five elixir, caps at ten and draws from eight cards. Playi
 
 ### Gameplay review
 
-1. Select **Gameplay review** and open a recording you have permission to analyze. **Watch live screen** also works with a gameplay window you select in the browser. Sharing requires your permission and starts without audio.
-2. Pause a recording at a decision. Label the player, action, placement and visible elixir. Use **Unknown** for missing information. Card suggestions cover the classic 2.6 Hog Cycle deck. Other cards can be typed directly.
-3. Select **Mark current time**. Select a recording marker to revisit it. Live markers use elapsed stream time and cannot rewind a stream.
-4. **Export JSON** before leaving. The browser keeps markers in memory. The page sends no video or annotations to a server, records no screen footage and never controls a game client.
+1. Select **Gameplay review**. Use **Open video** for playback and **Save local copy** to archive the original file, including any audio. The server accepts MP4, WebM, MOV and Ogg video up to 2 GiB. Playback depends on browser codec support.
+2. For a shared window, **Watch live screen** only previews it. **Record screen** captures the selected window without audio. Choose only content you have permission to save. Use **Stop sharing** and wait for **Saved**. The browser buffers the clip until recording stops or reaches about 256 MiB. Closing the page early can lose footage.
+3. Mark each decision at the action time. Label player, card, placement and visible elixir. Check approximate live markers against the replay after stopping. Allow one match per recording.
+4. For saved sessions, note the ID. Marker edits autosave under that ID. Wait for the save confirmation or use **Retry save**. Opening another file starts a fresh session. For view-only sessions, **Export JSON** preserves markers before you leave.
 
 ## Data flow
 
 ### What the dashboard exports today
 
-Both paths run locally in the browser. Only **Export JSON** writes a file. The recording and shared screen stay on the device.
+The local server creates folders on first use under `local_data/`. Keep this directory private. Data persists until you remove it. The server does not list or serve stored files. Browser downloads still go to your download location.
+
+| Folder | Contents |
+| --- | --- |
+| `recordings/` | Original file copies named with the session ID |
+| `live_sessions/` | Saved screen captures |
+| `annotations/` | One editable marker JSON per saved session, up to 2 MiB per request |
+| `extracted_frames/` | Per-session PNGs, timing manifest, video digest and manual labels |
+| `match_results/` | One JSON per newly completed human game while connected. Browser totals remain separate and previous results are not backfilled. |
 
 ```mermaid
 flowchart TD
     A[Local recording] --> C[Gameplay review]
     B[Shared window] --> C
     C --> D[Timestamped manual markers]
-    D -->|Export JSON| E["Review file · annotations"]
+    D -->|Save locally| E[Video and annotations]
+    E --> J[Extract pre-play frames]
+    J --> K[Manual labels and review]
+    K --> L[Local training and validation ZIP]
+    M[Human vs Ember] --> N[Browser record and local result files]
     F[Two scripted bots] --> G[Practice simulation]
     G --> H[Elixir chart and play log]
     G -->|Export JSON| I["Practice file · plays"]
@@ -50,7 +106,7 @@ For example, a marker can say that the player placed Cannon in the center at 12.
 
 ### Planned replay analysis and imitation learning
 
-The importer will convert 12.4 seconds to `t_ms = 12400`. Before training, each marker needs a verified view of the game just before the action. The observed action is the prediction target. Only information visible before that action goes into the model.
+The importer converts 12.4 seconds to `t_ms = 12400`. Before training, each marker needs a verified view of the game just before the action. The observed action is the prediction target. Only information visible before that action goes into the model.
 
 ```mermaid
 flowchart TD
@@ -104,6 +160,7 @@ Verify usage rights, format, game version, player perspective and label quality 
 - **Track uncertainty.** Estimate enemy elixir, rotation and likely next actions from observed plays. Keep true opponent state and future frames out of model inputs. Report confidence and compare with a model that has no history.
 - **Test autonomous play.** Define a mapping between the training observations and the practice environment before attempting transfer. Use Gymnasium and masked PPO for self-play against frozen checkpoints. Evaluate on unseen opponents, then compare saved agents in the dashboard.
 - **Review decisions.** Build an offline replay report showing plausible alternatives and uncertainty. A prediction of a popular move alone says little about whether it would have won the match.
+- **Compare opponents.** Measure a saved bot against the scripted Ember baseline over fresh openings.
 
 ## Proposed schedule
 
@@ -116,6 +173,6 @@ Verify usage rights, format, game version, player perspective and label quality 
 | 15–19 | Detailed practice combat and self-play | Compare early and late checkpoints on the same starts. |
 | 20–24 | Model viewer and evaluation | Show the chosen action, alternatives, outcome and a failed defense. |
 
-Use a local CPU for the dashboard and small tests. For short training runs try [Google Colab](https://research.google.com/colaboratory/faq.html). Save model weights, optimizer state, data split, random seeds and training step to persistent storage so an interrupted run can resume. A FastAPI service and React viewer can follow once there is a model to stream. Advanced mechanics, deck construction and matchup analysis come later.
+Use a local CPU for the dashboard and small tests. The next experiment uses the [Kaggle notebook](kaggle/card_choice.ipynb) with reviewed gameplay. Keep the exact dataset split and model parameters with the metrics for each run. A FastAPI service and React viewer can follow once there is a model to stream. Advanced mechanics, deck construction and matchup analysis come later.
 
 Related reading · [Offline learning from recorded games](https://arxiv.org/abs/2504.04783) · [Elixir phases](https://support.supercell.com/clash-royale/en/articles/elixir.html) · [Four-card rotation](https://royaleapi.com/blog/four-card-cycle)

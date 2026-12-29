@@ -1,0 +1,380 @@
+{
+  "source": "scripted-practice-v1",
+  "seconds": 90,
+  "result": "Azure wins",
+  "plays": [
+    {
+      "seconds": 0.5,
+      "player": "Azure",
+      "card": "Anchor",
+      "route": "North",
+      "cost": 4,
+      "before": 5.18,
+      "after": 1.18
+    },
+    {
+      "seconds": 1.2,
+      "player": "Ember",
+      "card": "Dash",
+      "route": "North",
+      "cost": 2,
+      "before": 5.43,
+      "after": 3.43
+    },
+    {
+      "seconds": 3.2,
+      "player": "Ember",
+      "card": "Wing",
+      "route": "North",
+      "cost": 2,
+      "before": 4.14,
+      "after": 2.14
+    },
+    {
+      "seconds": 5.7,
+      "player": "Azure",
+      "card": "Prism",
+      "route": "South",
+      "cost": 3,
+      "before": 3.04,
+      "after": 0.04
+    },
+    {
+      "seconds": 5.7,
+      "player": "Ember",
+      "card": "Spark",
+      "route": "North",
+      "cost": 1,
+      "before": 3.04,
+      "after": 2.04
+    },
+    {
+      "seconds": 8.5,
+      "player": "Azure",
+      "card": "Spark",
+      "route": "North",
+      "cost": 1,
+      "before": 1.04,
+      "after": 0.04
+    },
+    {
+      "seconds": 8.5,
+      "player": "Ember",
+      "card": "Prism",
+      "route": "North",
+      "cost": 3,
+      "before": 3.04,
+      "after": 0.04
+    },
+    {
+      "seconds": 14.1,
+      "player": "Azure",
+      "card": "Dash",
+      "route": "North",
+      "cost": 2,
+      "before": 2.04,
+      "after": 0.04
+    },
+    {
+      "seconds": 16.9,
+      "player": "Ember",
+      "card": "Pulse",
+      "route": "North",
+      "cost": 3,
+      "before": 3.04,
+      "after": 0.04
+    },
+    {
+      "seconds": 22.5,
+      "player": "Azure",
+      "card": "Pulse",
+      "route": "South",
+      "cost": 3,
+      "before": 3.04,
+      "after": 0.04
+    },
+    {
+      "seconds": 22.5,
+      "player": "Ember",
+      "card": "Dash",
+      "route": "South",
+      "cost": 2,
+      "before": 2.04,
+      "after": 0.04
+    },
+    {
+      "seconds": 28,
+      "player": "Azure",
+      "card": "Wing",
+      "route": "North",
+      "cost": 2,
+      "before": 2,
+      "after": 0
+    },
+    {
+      "seconds": 28.1,
+      "player": "Ember",
+      "card": "Wing",
+      "route": "South",
+      "cost": 2,
+      "before": 2.04,
+      "after": 0.04
+    },
+    {
+      "seconds": 30.9,
+      "player": "Ember",
+      "card": "Spark",
+      "route": "South",
+      "cost": 1,
+      "before": 1.04,
+      "after": 0.04
+    },
+    {
+      "seconds": 36.5,
+      "player": "Azure",
+      "card": "Spire",
+      "route": "North",
+      "cost": 3,
+      "before": 3.04,
+      "after": 0.04
+    },
+    {
+      "seconds": 39.3,
+      "player": "Azure",
+      "card": "Spark",
+      "route": "North",
+      "cost": 1,
+      "before": 1.04,
+      "after": 0.04
+    },
+    {
+      "seconds": 39.3,
+      "player": "Ember",
+      "card": "Spire",
+      "route": "South",
+      "cost": 3,
+      "before": 3.04,
+      "after": 0.04
+    },
+    {
+      "seconds": 44.8,
+      "player": "Azure",
+      "card": "Dash",
+      "route": "North",
+      "cost": 2,
+      "before": 2,
+      "after": 0
+    },
+    {
+      "seconds": 47.7,
+      "player": "Ember",
+      "card": "Pulse",
+      "route": "North",
+      "cost": 3,
+      "before": 3.04,
+      "after": 0.04
+    },
+    {
+      "seconds": 53.2,
+      "player": "Azure",
+      "card": "Prism",
+      "route": "South",
+      "cost": 3,
+      "before": 3,
+      "after": 0
+    },
+    {
+      "seconds": 53.3,
+      "player": "Ember",
+      "card": "Dash",
+      "route": "North",
+      "cost": 2,
+      "before": 2.04,
+      "after": 0.04
+    },
+    {
+      "seconds": 59,
+      "player": "Azure",
+      "card": "Wing",
+      "route": "North",
+      "cost": 2,
+      "before": 2.07,
+      "after": 0.07
+    },
+    {
+      "seconds": 60.9,
+      "player": "Ember",
+      "card": "Wing",
+      "route": "South",
+      "cost": 2,
+      "before": 3.07,
+      "after": 1.07
+    },
+    {
+      "seconds": 63.6,
+      "player": "Azure",
+      "card": "Spire",
+      "route": "North",
+      "cost": 3,
+      "before": 3,
+      "after": 0
+    },
+    {
+      "seconds": 63.7,
+      "player": "Ember",
+      "card": "Spark",
+      "route": "South",
+      "cost": 1,
+      "before": 3.07,
+      "after": 2.07
+    },
+    {
+      "seconds": 65.6,
+      "player": "Azure",
+      "card": "Spark",
+      "route": "North",
+      "cost": 1,
+      "before": 1.43,
+      "after": 0.43
+    },
+    {
+      "seconds": 65.7,
+      "player": "Ember",
+      "card": "Spire",
+      "route": "South",
+      "cost": 3,
+      "before": 3.5,
+      "after": 0.5
+    },
+    {
+      "seconds": 69.2,
+      "player": "Azure",
+      "card": "Pulse",
+      "route": "South",
+      "cost": 3,
+      "before": 3,
+      "after": 0
+    },
+    {
+      "seconds": 69.2,
+      "player": "Ember",
+      "card": "Prism",
+      "route": "South",
+      "cost": 3,
+      "before": 3,
+      "after": 0
+    },
+    {
+      "seconds": 72,
+      "player": "Ember",
+      "card": "Dash",
+      "route": "North",
+      "cost": 2,
+      "before": 2,
+      "after": 0
+    },
+    {
+      "seconds": 73.4,
+      "player": "Azure",
+      "card": "Prism",
+      "route": "North",
+      "cost": 3,
+      "before": 3,
+      "after": 0
+    },
+    {
+      "seconds": 74.8,
+      "player": "Ember",
+      "card": "Wing",
+      "route": "North",
+      "cost": 2,
+      "before": 2,
+      "after": 0
+    },
+    {
+      "seconds": 77.6,
+      "player": "Azure",
+      "card": "Wing",
+      "route": "North",
+      "cost": 2,
+      "before": 3,
+      "after": 1
+    },
+    {
+      "seconds": 79,
+      "player": "Ember",
+      "card": "Pulse",
+      "route": "North",
+      "cost": 3,
+      "before": 3,
+      "after": 0
+    },
+    {
+      "seconds": 79.6,
+      "player": "Azure",
+      "card": "Dash",
+      "route": "North",
+      "cost": 2,
+      "before": 2.43,
+      "after": 0.43
+    },
+    {
+      "seconds": 81,
+      "player": "Ember",
+      "card": "Spark",
+      "route": "South",
+      "cost": 1,
+      "before": 1.43,
+      "after": 0.43
+    },
+    {
+      "seconds": 81.6,
+      "player": "Azure",
+      "card": "Spark",
+      "route": "North",
+      "cost": 1,
+      "before": 1.86,
+      "after": 0.86
+    },
+    {
+      "seconds": 84.6,
+      "player": "Azure",
+      "card": "Spire",
+      "route": "South",
+      "cost": 3,
+      "before": 3,
+      "after": 0
+    },
+    {
+      "seconds": 84.6,
+      "player": "Ember",
+      "card": "Spire",
+      "route": "North",
+      "cost": 3,
+      "before": 3,
+      "after": 0
+    },
+    {
+      "seconds": 87.4,
+      "player": "Ember",
+      "card": "Dash",
+      "route": "North",
+      "cost": 2,
+      "before": 2,
+      "after": 0
+    },
+    {
+      "seconds": 88.8,
+      "player": "Azure",
+      "card": "Prism",
+      "route": "South",
+      "cost": 3,
+      "before": 3,
+      "after": 0
+    }
+  ],
+  "finalHP": {
+    "Azure": 706,
+    "Ember": 596
+  }
+}

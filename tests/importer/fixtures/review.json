@@ -1,0 +1,9 @@
+{
+  "source": "recording",
+  "skill": "Unknown",
+  "annotations": [
+    {"seconds": 12.4, "player": "Player", "action": "Cannon", "lane": "Center", "elixir": 5},
+    {"seconds": 12.4, "player": "Opponent", "action": "Example card", "lane": "Unknown", "elixir": null},
+    {"seconds": 15, "player": "Player", "action": "Wait", "lane": "Unknown", "elixir": 0}
+  ]
+}

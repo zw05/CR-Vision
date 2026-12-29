@@ -1,0 +1,27 @@
+{
+  "source": "recording",
+  "skill": "Unknown",
+  "annotations": [
+    {
+      "seconds": 8,
+      "player": "Player",
+      "action": "Wait",
+      "lane": "Unknown",
+      "elixir": 0
+    },
+    {
+      "seconds": 11,
+      "player": "Opponent",
+      "action": "Hog Rider",
+      "lane": "Left",
+      "elixir": null
+    },
+    {
+      "seconds": 12.4,
+      "player": "Player",
+      "action": "Cannon",
+      "lane": "Center",
+      "elixir": 5
+    }
+  ]
+}
