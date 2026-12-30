@@ -19,7 +19,7 @@
 | `videos` | Private video dataset under `ATTACHMENT` | Quality and duplicate inventory in memory |
 | `alpha` | Internet, approved AlphaClash index | Exact Hog sides in `candidates`. No MP4 retrieval or training. |
 | `replays` | Private, reviewed JSONL dataset under `ATTACHMENT` | Training on available labels |
-| `il` | Internet, authorized IL_Replay_1115 release | History and timing training only, subject to source validation |
+| `il` | [IL_Replay_1115 pilot on hold](pretraining-sources.md#il_replay_1115--pilot-on-hold) | Keep disabled pending upstream permission and a 10–25 match limit. |
 
 ### Keep videos off the PC
 
