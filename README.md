@@ -7,7 +7,7 @@ CR-Vision studies how players choose **what to play, where to place it and when 
 - [Milestone 1 · Multi-deck gameplay review and Kaggle training](https://github.com/zw05/CR-Vision/milestone/1)
 - [Milestone 2 · Computer vision for multi-deck gameplay](https://github.com/zw05/CR-Vision/milestone/2) · Synthetic video checks pass. [Real-match validation](vision/README.md#validate-on-real-matches) is pending.
 - [Milestone 3 · Hog 2.6 pretraining on Kaggle](https://github.com/zw05/CR-Vision/milestone/3) · [Version 2 results and setup](docs/hog-pretraining.md) · [Source permission audit](docs/pretraining-sources.md)
-- [Milestone 4 · Hog 2.6 self-play simulator](https://github.com/zw05/CR-Vision/milestone/4) · [Kaggle Pilot 3 results](docs/hog-selfplay.md#pilot-3-results) · The strategic policy won 299 of 300 scripted matches. The tactical rules alone won all 100 games in a separate check, so stronger opponents are needed to measure what training adds.
+- [Milestone 4 · Hog 2.6 self-play simulator](https://github.com/zw05/CR-Vision/milestone/4) · [Pilot 3 training](docs/hog-selfplay.md#pilot-3-results) · [Pilot 4 evaluation](docs/hog-pilot4.md#kaggle-results) · Enabling the learned correction raised average match score by 13.1 percentage points against two new simulator opponents. Most of the gain came against Adaptive.
 
 The dashboard runs human and scripted matches and saves opt-in gameplay recordings locally. [Vision Studio](vision/README.md) scans saved videos for visible cards, elixir and likely plays after calibration. Review the proposed actions, then [prepare confirmed examples for Kaggle](data_pipeline/KAGGLE.md). A separate [Hog 2.6 self-play pilot](docs/hog-selfplay.md) trains a policy from scratch in a synthetic two-lane arena. The dashboard opponent remains scripted.
 
@@ -33,6 +33,7 @@ To start collecting footage, choose the deck, open one match and click **Save lo
 | Build a dataset and train the first classifier | [Kaggle guide](data_pipeline/KAGGLE.md) · [Starter notebook](kaggle/card_choice.ipynb) |
 | Keep new videos and replay data off this PC | [Private Kaggle workflow](docs/hog-pretraining.md) |
 | Train and evaluate without gameplay data | [Hog 2.6 self-play on Kaggle](docs/hog-selfplay.md) |
+| Measure what PPO adds to tactical rules | [Pilot 4 paired evaluation](docs/hog-pilot4.md) |
 | Reproduce the demo or test browser behavior | [Practice engine](simulator/README.md) · [Browser checks](web/QA.md) |
 | Check data provenance and usage restrictions | [Source audit](research/audit/audit.md) |
 

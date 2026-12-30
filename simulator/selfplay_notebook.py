@@ -21,19 +21,23 @@ for run in comparison["runs"]:
 """
 
 
-def build():
-    cells = [cell("intro", INTRO, "markdown"),
-             cell("settings", 'SEEDS = [26, 1026, 2026]\nGAMES, PAIRS, EVAL_SEED = 512, 50, 20000\n'
-                              'OUTPUT = "/kaggle/working/selfplay"\n'),
+def notebook(intro, settings, modules, run):
+    cells = [cell("intro", intro, "markdown"), cell("settings", settings),
              cell("deck", f"HOG = {HOG!r}\n")]
-    for name in ("arena", "learning", "evaluate", "pilot"):
+    for name in modules:
         source = (ROOT / f"simulator/{name}.py").read_text(encoding="utf8")
         source = source.partition('if __name__ == "__main__":')[0]
         cells.append(cell(name, "".join(line for line in source.splitlines(True)
                                        if not line.startswith(("from simulator.", "from data_pipeline.")))))
-    cells.append(cell("run", RUN))
+    cells.append(cell("run", run))
     kernel = dict(name="python3", display_name="Python 3", language="python")
     return dict(nbformat=4, nbformat_minor=5, metadata=dict(kernelspec=kernel), cells=cells)
+
+
+def build():
+    settings = ('SEEDS = [26, 1026, 2026]\nGAMES, PAIRS, EVAL_SEED = 512, 50, 20000\n'
+                'OUTPUT = "/kaggle/working/selfplay"\n')
+    return notebook(INTRO, settings, ("arena", "learning", "evaluate", "pilot"), RUN)
 
 
 if __name__ == "__main__":
