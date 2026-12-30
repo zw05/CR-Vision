@@ -19,7 +19,7 @@ class Matches(unittest.TestCase):
         with torch.random.fork_rng(devices=[]):
             torch.manual_seed(42)
             self.active = LanePolicy().eval()
-            self.idle = LanePolicy().eval()
+            self.idle = LanePolicy(avoid_full_wait=False).eval()
         with torch.no_grad():
             self.active.actor[-1].bias.fill_(100)
             self.idle.actor[-1].bias.fill_(-100)
@@ -51,6 +51,8 @@ class Matches(unittest.TestCase):
             self.assertEqual(results["wins"] + results["draws"] + results["losses"], 4)
             self.assertEqual(results["win_rate"], results["wins"] / 4)
             self.assertLess(results["opponent_wait_rate"], 1)
+            self.assertGreater(results["wait_rate"], 0)
+            self.assertEqual(results["max_playable_wait_streak"], 0)
         same = report["vs_initial"]
         self.assertEqual(same["wins"], same["losses"])
         self.assertEqual(same["mean_hp_diff"], 0)
@@ -62,9 +64,26 @@ class Matches(unittest.TestCase):
         self.assertEqual(same["ticks"], 2 * MAX_TICKS)
         self.assertEqual(same["win_rate"], 0)
         self.assertEqual(same["wait_rate"], 1)
+        # Starting at five, an idle player reaches nine after eight ticks and ten after ten.
+        self.assertEqual(same["near_full_waits"], 4)
+        self.assertEqual(same["near_full_opportunities"], 4)
+        self.assertEqual(same["full_elixir_waits"], 2 * (MAX_TICKS - 10))
+        self.assertEqual(same["full_elixir_opportunities"], same["full_elixir_waits"])
+        self.assertEqual(same["max_playable_wait_streak"], MAX_TICKS)
         for invalid in (0, -1, True, 1.5):
             with self.assertRaises(ValueError):
                 evaluate(self.idle, self.active, 302, invalid)
+
+    def test_guarded_idle_policy_counts_both_seats_without_counting_opponent(self):
+        guarded = LanePolicy(avoid_full_wait=True).eval()
+        guarded.load_state_dict(self.idle.state_dict())
+        report = evaluate(self.idle, guarded, 302, 1)
+        for key in ("vs_initial", "vs_random", "vs_scripted"):
+            stats = report[key]
+            self.assertGreater(stats["full_elixir_opportunities"], 0)
+            self.assertEqual(stats["full_elixir_waits"], 0)
+            self.assertEqual(stats["near_full_waits"], stats["near_full_opportunities"])
+            self.assertEqual(stats["max_playable_wait_streak"], 10)
 
     def test_scripted_defends_and_saves_for_hog(self):
         game = Arena(303)

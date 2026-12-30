@@ -40,6 +40,40 @@ class TestLearning(unittest.TestCase):
         with self.assertRaises(ValueError):
             pick(model, env.observe(0), np.zeros(9, bool))
 
+    def test_wait_mask_matches_sampling_and_greedy_at_cap(self):
+        env = Arena(26)
+        model = LanePolicy().requires_grad_(False)
+        model.actor[-1].bias.fill_(-10)
+        env.elixir = [10, 9.5]
+        obs = torch.from_numpy(np.stack([env.observe(0), env.observe(1), env.observe(0)]))
+        mask = torch.from_numpy(np.stack([env.legal(0), env.legal(1), env.legal(0)]))
+        mask[2, 1:] = False
+        original = mask.clone()
+        logits, _ = model(obs, mask)
+        probs = logits.softmax(1)
+        self.assertTrue(torch.isfinite(probs).all())
+        self.assertEqual(probs[0, 0].item(), 0)
+        self.assertGreater(probs[1, 0].item(), 0.99)
+        self.assertEqual(probs[2, 0].item(), 1)
+        self.assertTrue(torch.equal(mask, original))
+        self.assertNotEqual(pick(model, obs[0], mask[0]), 0)
+        self.assertEqual(pick(model, obs[1], mask[1]), 0)
+        self.assertEqual(pick(model, obs[2], mask[2]), 0)
+
+    def test_legacy_checkpoint_is_unconstrained_and_bad_rule_is_rejected(self):
+        model = LanePolicy().requires_grad_(False)
+        model.actor[-1].bias.fill_(-10)
+        env = Arena(26)
+        env.elixir[0] = 10
+        weights = {k: v.numpy() for k, v in model.state_dict().items()}
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "policy.npz"
+            np.savez(path, schema="hog-selfplay.v1", **weights)
+            self.assertEqual(pick(load_policy(path), env.observe(0), env.legal(0)), 0)
+            np.savez(path, schema="hog-selfplay.v2", avoid_full_wait="false", **weights)
+            with self.assertRaisesRegex(ValueError, "avoid_full_wait"):
+                load_policy(path)
+
     def test_lane_swap_permutes_play_logits(self):
         model = LanePolicy()
         env = Arena(14)

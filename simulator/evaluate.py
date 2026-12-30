@@ -25,13 +25,26 @@ def _scripted(obs, mask):
     return action if mask[action] else 0
 
 
-def _play_match(initial, trained, seed, side, baseline):
+def _play_match(initial, trained, seed, side, baseline, stalls=None):
     arena = Arena(seed)
     rng = random.Random(f"random-policy-{seed}")
     actions = []
+    streak = 0
     while not arena.done:
         # Both players decide from the same instant, before either action resolves.
-        move = int(pick(trained, arena.observe(side), arena.legal(side)))
+        available = arena.legal(side)
+        move = int(pick(trained, arena.observe(side), available))
+        if stalls is not None:
+            # Measure the evaluated seat before spending or regeneration.
+            playable = any(available[1:])
+            streak = streak + 1 if playable and move == 0 else 0
+            stalls["max_playable_wait_streak"] = max(stalls["max_playable_wait_streak"], streak)
+            if playable and arena.elixir[side] == 10:
+                stalls["full_elixir_opportunities"] += 1
+                stalls["full_elixir_waits"] += move == 0
+            elif playable and arena.elixir[side] >= 9:
+                stalls["near_full_opportunities"] += 1
+                stalls["near_full_waits"] += move == 0
         mask = arena.legal(1 - side)
         if baseline == "vs_random":
             reply = rng.choice([i for i, legal in enumerate(mask) if legal])
@@ -59,11 +72,13 @@ def evaluate(initial, trained, seed, pairs):
     games = 2 * pairs
     for key in ("vs_initial", "vs_random", "vs_scripted"):
         wins = draws = ticks = waits = other_waits = 0
+        stalls = dict(full_elixir_waits=0, full_elixir_opportunities=0,
+                      near_full_waits=0, near_full_opportunities=0, max_playable_wait_streak=0)
         margin = 0.0
         for opening in range(seed, seed + pairs):
             # Keep the shuffled decks fixed and exchange policies, swapping hands once.
             for side in (0, 1):
-                match = _play_match(initial, trained, opening, side, key)
+                match = _play_match(initial, trained, opening, side, key, stalls)
                 wins += match["winner"] == side
                 draws += match["winner"] == -1
                 margin += match["hp"][side] - match["hp"][1 - side]
@@ -72,5 +87,5 @@ def evaluate(initial, trained, seed, pairs):
                 other_waits += sum(a[1 - side] == 0 for a in match["actions"])
         report[key] = dict(games=games, wins=wins, draws=draws, losses=games-wins-draws,
                            win_rate=wins/games, mean_hp_diff=margin/games, ticks=ticks,
-                           wait_rate=waits/ticks, opponent_wait_rate=other_waits/ticks)
+                           wait_rate=waits/ticks, opponent_wait_rate=other_waits/ticks, **stalls)
     return report

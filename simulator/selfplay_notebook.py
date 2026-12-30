@@ -4,21 +4,26 @@ import json
 from data_pipeline.decks import HOG
 from data_pipeline.hog_notebook import ROOT, cell
 
-INTRO = """# Hog 2.6 self-play pilot
+INTRO = """# Hog 2.6 self-play · full-elixir comparison
 
 Run all on CPU with Internet disabled and no inputs. Both players learn through a single shared policy in an abstract two-lane simulation. The rules and card effects are synthetic. No gameplay data or credentials are needed.
 
-Training starts from scratch. Each benchmark plays both seats on every fresh opening. Scores describe only this simulator. The saved policy, one reproducible match and the full metrics are under `selfplay/`.
+For each seed, train once with the original policy and once with waiting disabled at full elixir when a play is legal. Both start from the same weights. Play both seats on each held-out opening. Recheck opening 538 separately. Results cover only this simulator. See `selfplay/comparison.json` and the checkpoint, replay and metrics in each seed and variant folder.
 """
-RUN = """report = run_pilot(OUTPUT, SEED, GAMES, PAIRS)
-print("Training decisions", report["training"]["decisions"], "Updates", report["training"]["updates"])
-print(json.dumps({k: report[k] for k in ("before", "after")}, indent=2))
+RUN = """comparison = compare_seeds(OUTPUT, SEEDS, GAMES, PAIRS, EVAL_SEED)
+print("Seed | Variant | Opponent | Wins / Games | Full waits / Opportunities | Longest playable wait")
+for run in comparison["runs"]:
+    for opponent, row in run["evaluation"].items():
+        if opponent.startswith("vs_"):
+            print(run["seed"], run["arm"], opponent, row["wins"], "/", row["games"],
+                  row["full_elixir_waits"], "/", row["full_elixir_opportunities"], row["max_playable_wait_streak"], sep=" ")
 """
 
 
 def build():
     cells = [cell("intro", INTRO, "markdown"),
-             cell("settings", 'SEED, GAMES, PAIRS = 26, 512, 50\nOUTPUT = "/kaggle/working/selfplay"\n'),
+             cell("settings", 'SEEDS = [26, 1026, 2026]\nGAMES, PAIRS, EVAL_SEED = 512, 50, 10000\n'
+                              'OUTPUT = "/kaggle/working/selfplay"\n'),
              cell("deck", f"HOG = {HOG!r}\n")]
     for name in ("arena", "learning", "evaluate", "pilot"):
         source = (ROOT / f"simulator/{name}.py").read_text(encoding="utf8")

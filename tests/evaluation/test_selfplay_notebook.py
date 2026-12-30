@@ -11,6 +11,19 @@ from simulator.selfplay_notebook import build
 
 class SelfPlayNotebookTest(unittest.TestCase):
     @unittest.skipUnless(find_spec("torch") and find_spec("numpy"), "Requires PyTorch and NumPy")
+    def test_single_run_uses_fixed_policy_and_keeps_before_scores(self):
+        from simulator.pilot import run_pilot
+
+        with TemporaryDirectory() as tmp:
+            report = run_pilot(tmp, seed=26, games=4, pairs=1)
+            self.assertTrue(report["training"]["avoid_full_wait"])
+            self.assertEqual(report["before"]["seed"], 30)
+            self.assertEqual(report["after"]["seed"], 30)
+            self.assertEqual(report["example"]["seed"], 30)
+            with self.assertRaises(ValueError):
+                run_pilot(tmp, seed=26, games=4, pairs=1, eval_seed=29)
+
+    @unittest.skipUnless(find_spec("torch") and find_spec("numpy"), "Requires PyTorch and NumPy")
     def test_portable_pilot(self):
         scope = {}
         with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
@@ -21,11 +34,27 @@ class SelfPlayNotebookTest(unittest.TestCase):
                     self.assertNotIn("from data_pipeline.", code)
                     exec(code, scope)
                     if cell["id"] == "settings":
-                        scope.update(OUTPUT=tmp, GAMES=8, PAIRS=2)
-            path = Path(tmp)
+                        scope.update(OUTPUT=tmp, SEEDS=[26, 1026], GAMES=8, PAIRS=2)
+            comparison = json.loads((Path(tmp) / "comparison.json").read_bytes())
+            self.assertEqual([(r["seed"], r["arm"]) for r in comparison["runs"]],
+                             [(26, "control"), (26, "fixed"), (1026, "control"), (1026, "fixed")])
+            for run in comparison["runs"]:
+                path = Path(tmp) / str(run["seed"]) / run["arm"]
+                policy = scope["load_policy"](path / "policy.npz")
+                self.assertEqual(policy.avoid_full_wait, run["arm"] == "fixed")
+                self.assertEqual(run["evaluation"]["seed"], comparison["eval_seed"])
+                if policy.avoid_full_wait:
+                    self.assertEqual(run["training"]["full_elixir_waits"], 0)
+                    self.assertEqual(run["example"]["full_elixir_waits"], 0)
+                    for key, row in run["evaluation"].items():
+                        if key.startswith("vs_"):
+                            self.assertEqual(row["full_elixir_waits"], 0)
+            for seeds, first_eval in [([1, 1], 100), ([1, 20], 27)]:
+                with self.assertRaises(ValueError):
+                    scope["compare_seeds"](tmp, seeds, 8, 2, first_eval)
+            path = Path(tmp) / "26" / "fixed"
             report = json.loads((path / "metrics.json").read_bytes())
             self.assertEqual(report["training"]["games"], 8)
-            self.assertEqual(report["before"]["seed"], report["after"]["seed"])
             self.assertGreaterEqual(report["after"]["seed"], report["seed"] + 8)
             self.assertEqual(report["after"]["vs_initial"]["games"], 4)
             self.assertTrue((path / "policy.npz").is_file())

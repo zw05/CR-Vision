@@ -8,9 +8,16 @@ from torch import nn
 from simulator.arena import Arena, OBS_SIZE, MAX_TICKS
 
 
+def _full_with_play(obs, mask):
+    return (obs[:, 40] >= 1.0) & mask[:, 1:].any(dim=1)
+
+
 class LanePolicy(nn.Module):
-    def __init__(self):
+    def __init__(self, avoid_full_wait=True):
         super().__init__()
+        if type(avoid_full_wait) is not bool:
+            raise ValueError("avoid_full_wait must be a boolean")
+        self.avoid_full_wait = avoid_full_wait
         self.actor = nn.Sequential(nn.Linear(36, 32), nn.Tanh(), nn.Linear(32, 1))
         self.critic = nn.Sequential(nn.Linear(24, 32), nn.Tanh(), nn.Linear(32, 1))
 
@@ -24,8 +31,11 @@ class LanePolicy(nn.Module):
                               hand[:, :, None, :].expand(-1, -1, 2, -1),
                               board[:, None, :, :].expand(-1, 4, -1, -1)), dim=-1)
         scores = self.actor(features).reshape(-1, 8)
-        # The reference logit of zero is wait, always legal.
-        scores = torch.cat((scores.new_zeros(len(scores), 1), scores), dim=1)
+        # Apply the same wait constraint to sampling, PPO ratios and greedy play.
+        wait = scores.new_zeros(len(scores))
+        if self.avoid_full_wait:
+            wait.masked_fill_(_full_with_play(obs, mask), -torch.inf)
+        scores = torch.cat((wait[:, None], scores), dim=1)
         return scores.masked_fill(~mask, -torch.inf), self.critic(context).squeeze(1)
 
 
@@ -73,20 +83,26 @@ def _selfplay(model, seeds, stats):
     return tuple(torch.from_numpy(arr[valid]) for arr in (states, masks, actions, rewards))
 
 
-def train(seed, games):
+def train(seed, games, avoid_full_wait=True):
     """Clipped PPO, one synchronous policy for both seats; seeds [seed, seed+games)."""
     if type(games) is not int or games < 1 or type(seed) is not int or seed < 0:
         raise ValueError("Expected positive game count and nonnegative seed")
     torch.set_num_threads(1)
     torch.manual_seed(seed)
-    model = LanePolicy()
+    model = LanePolicy(avoid_full_wait)
     initial = deepcopy(model).eval().requires_grad_(False)
+    # Keep the frozen opponent identical between paired training runs.
+    initial.avoid_full_wait = False
     optimizer = torch.optim.Adam(model.parameters(), lr=0.005)
-    stats = dict(games=games, gamma=0.92, wins_0=0, wins_1=0, draws=0, losses=[])
+    stats = dict(games=games, gamma=0.92, wins_0=0, wins_1=0, draws=0, losses=[],
+                 avoid_full_wait=avoid_full_wait, full_elixir_opportunities=0, full_elixir_waits=0)
     counts = np.zeros(9, np.int64)
     for start in range(seed, seed + games, 16):
         seeds = range(start, min(start + 16, seed + games))
         x, masks, actions, returns = _selfplay(model, seeds, stats)
+        full = _full_with_play(x, masks)
+        stats["full_elixir_opportunities"] += int(full.sum())
+        stats["full_elixir_waits"] += int((full & (actions == 0)).sum())
         counts += np.bincount(actions.numpy(), minlength=9)
         with torch.no_grad():
             old, baseline = model(x, masks)
@@ -113,14 +129,21 @@ def train(seed, games):
 
 
 def save_policy(model, path):
-    np.savez_compressed(path, schema="hog-selfplay.v1",
+    np.savez_compressed(path, schema="hog-selfplay.v2", avoid_full_wait=model.avoid_full_wait,
                         **{k: v.detach().cpu().numpy() for k, v in model.state_dict().items()})
 
 
 def load_policy(path):
-    model = LanePolicy()
     with np.load(path, allow_pickle=False) as data:
-        if data["schema"].item() != "hog-selfplay.v1":
+        schema = data["schema"].item()
+        if schema == "hog-selfplay.v1":
+            model = LanePolicy(avoid_full_wait=False)
+        elif schema == "hog-selfplay.v2":
+            flag = data.get("avoid_full_wait")
+            if flag is None or flag.shape != () or flag.dtype != np.bool_:
+                raise ValueError("Invalid avoid_full_wait setting")
+            model = LanePolicy(flag.item())
+        else:
             raise ValueError("Unknown self-play checkpoint")
         state = {}
         for key, parameter in model.state_dict().items():
