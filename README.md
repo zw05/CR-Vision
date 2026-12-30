@@ -7,7 +7,7 @@ CR-Vision studies how players choose **what to play, where to place it and when 
 - [Milestone 1 · Multi-deck gameplay review and Kaggle training](https://github.com/zw05/CR-Vision/milestone/1)
 - [Milestone 2 · Computer vision for multi-deck gameplay](https://github.com/zw05/CR-Vision/milestone/2) · Synthetic video checks pass. [Real-match validation](vision/README.md#validate-on-real-matches) is pending.
 - [Milestone 3 · Hog 2.6 pretraining on Kaggle](https://github.com/zw05/CR-Vision/milestone/3) · [Version 2 results and setup](docs/hog-pretraining.md) · [Source permission audit](docs/pretraining-sources.md)
-- [Milestone 4 · Hog 2.6 self-play simulator](https://github.com/zw05/CR-Vision/milestone/4) · [Kaggle version 2 results](docs/hog-selfplay.md#results) · Across three training seeds, the full-elixir rule raised the pooled win rate against the scripted opponent from 33.3% to 59.0%. One seed regressed.
+- [Milestone 4 · Hog 2.6 self-play simulator](https://github.com/zw05/CR-Vision/milestone/4) · [Kaggle Pilot 3 results](docs/hog-selfplay.md#pilot-3-results) · The strategic policy won 299 of 300 scripted matches. The tactical rules alone won all 100 games in a separate check, so stronger opponents are needed to measure what training adds.
 
 The dashboard runs human and scripted matches and saves opt-in gameplay recordings locally. [Vision Studio](vision/README.md) scans saved videos for visible cards, elixir and likely plays after calibration. Review the proposed actions, then [prepare confirmed examples for Kaggle](data_pipeline/KAGGLE.md). A separate [Hog 2.6 self-play pilot](docs/hog-selfplay.md) trains a policy from scratch in a synthetic two-lane arena. The dashboard opponent remains scripted.
 
@@ -146,7 +146,7 @@ The comparison tests whether memory improves card choice, timing and placement. 
 
 ### Self-play and the planned model viewer
 
-The [self-play pilot](docs/hog-selfplay.md) trains one policy on both sides of a Python arena and uses frozen opponents during evaluation. The diagram below shows the longer-term plan for opponent snapshots and a viewer. The browser practice engine has its own rules and card names. Keep its logs separate from human examples. An imitation model needs a tested mapping of observations and actions before it can initialize a practice agent.
+The [self-play pilot](docs/hog-selfplay.md) combines hand-written tactical scores with a learned adjustment. Each strategic policy plays 256 self-play matches, 128 against an aggressive opponent and 128 against a defensive opponent. Evaluation uses separate opponents and openings. The diagram below shows the longer-term plan for opponent snapshots and a viewer. The browser practice engine has its own rules and card names. Keep its logs separate from human examples. An imitation model needs a tested mapping of observations and actions before it can initialize a practice agent.
 
 ```mermaid
 flowchart TD

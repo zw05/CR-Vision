@@ -4,25 +4,26 @@ import json
 from data_pipeline.decks import HOG
 from data_pipeline.hog_notebook import ROOT, cell
 
-INTRO = """# Hog 2.6 self-play · full-elixir comparison
+INTRO = """# Hog 2.6 self-play · spending and defense
 
-Run all on CPU with Internet disabled and no inputs. Both players learn through a single shared policy in an abstract two-lane simulation. The rules and card effects are synthetic. No gameplay data or credentials are needed.
+Run all on CPU with Internet disabled and no inputs. The rules and card effects are synthetic. No gameplay data or credentials are needed.
 
-For each seed, train once with the original policy and once with waiting disabled at full elixir when a play is legal. Both start from the same weights. Play both seats on each held-out opening. Recheck opening 538 separately. Results cover only this simulator. See `selfplay/comparison.json` and the checkpoint, replay and metrics in each seed and variant folder.
+Both policies start from the same weights and prevent waits at 10 when a play is available. Compare version 2 with tactical scoring plus PPO trained against self-play, rush and counter opponents. Only learner actions enter PPO. All three evaluation opponents are held out. Each plays both seats on each opening. Replay 538 separately. See `selfplay/comparison.json` and each variant's checkpoint, replay and metrics.
 """
 RUN = """comparison = compare_seeds(OUTPUT, SEEDS, GAMES, PAIRS, EVAL_SEED)
-print("Seed | Variant | Opponent | Wins / Games | Full waits / Opportunities | Longest playable wait")
+print("Seed | Variant | Opponent | Wins / Games | Near-full waits / Opportunities | Blocked / Blockable pressure | Longest playable wait")
 for run in comparison["runs"]:
     for opponent, row in run["evaluation"].items():
         if opponent.startswith("vs_"):
             print(run["seed"], run["arm"], opponent, row["wins"], "/", row["games"],
-                  row["full_elixir_waits"], "/", row["full_elixir_opportunities"], row["max_playable_wait_streak"], sep=" ")
+                  row["near_full_waits"], "/", row["near_full_opportunities"],
+                  row["blocked_pressure"], "/", row["blockable_pressure"], row["max_playable_wait_streak"])
 """
 
 
 def build():
     cells = [cell("intro", INTRO, "markdown"),
-             cell("settings", 'SEEDS = [26, 1026, 2026]\nGAMES, PAIRS, EVAL_SEED = 512, 50, 10000\n'
+             cell("settings", 'SEEDS = [26, 1026, 2026]\nGAMES, PAIRS, EVAL_SEED = 512, 50, 20000\n'
                               'OUTPUT = "/kaggle/working/selfplay"\n'),
              cell("deck", f"HOG = {HOG!r}\n")]
     for name in ("arena", "learning", "evaluate", "pilot"):

@@ -2,7 +2,7 @@
 import random
 
 from data_pipeline.decks import HOG
-from simulator.arena import Arena
+from simulator.arena import Arena, _PLAYS
 from simulator.learning import pick
 
 
@@ -25,6 +25,25 @@ def _scripted(obs, mask):
     return action if mask[action] else 0
 
 
+def _defense(arena, side, legal, move, totals):
+    """Count only pressure due now, net of guard already in place."""
+    for lane in (0, 1):
+        exposed = arena.incoming[side][lane] - arena.guard[side][lane]
+        if exposed <= 0:
+            continue
+        blocks = [_PLAYS[c][1] if legal[1 + 2 * i] else 0 for i, c in enumerate(arena.hands[side])]
+        possible = min(exposed, max(blocks))
+        totals["exposed_pressure"] += exposed
+        totals["blockable_pressure"] += possible
+        totals["threats"] += 1
+        if not possible:
+            totals["no_defense_available"] += 1
+        elif move and (move - 1) % 2 == lane:
+            saved = min(exposed, blocks[(move - 1) // 2])
+            totals["blocked_pressure"] += saved
+            totals["timely_defenses"] += int(saved > 0)
+
+
 def _play_match(initial, trained, seed, side, baseline, stalls=None):
     arena = Arena(seed)
     rng = random.Random(f"random-policy-{seed}")
@@ -37,6 +56,9 @@ def _play_match(initial, trained, seed, side, baseline, stalls=None):
         if stalls is not None:
             # Measure the evaluated seat before spending or regeneration.
             playable = any(available[1:])
+            _defense(arena, side, available, move, stalls)
+            if playable and move == 0 and arena.elixir[side] >= 8:
+                stalls["waits_at_eight_or_more"] += 1
             streak = streak + 1 if playable and move == 0 else 0
             stalls["max_playable_wait_streak"] = max(stalls["max_playable_wait_streak"], streak)
             if playable and arena.elixir[side] == 10:
@@ -72,7 +94,9 @@ def evaluate(initial, trained, seed, pairs):
     games = 2 * pairs
     for key in ("vs_initial", "vs_random", "vs_scripted"):
         wins = draws = ticks = waits = other_waits = 0
-        stalls = dict(full_elixir_waits=0, full_elixir_opportunities=0,
+        stalls = dict(full_elixir_waits=0, full_elixir_opportunities=0, waits_at_eight_or_more=0,
+                      exposed_pressure=0, blockable_pressure=0, blocked_pressure=0,
+                      threats=0, no_defense_available=0, timely_defenses=0,
                       near_full_waits=0, near_full_opportunities=0, max_playable_wait_streak=0)
         margin = 0.0
         for opening in range(seed, seed + pairs):

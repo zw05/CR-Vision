@@ -37,11 +37,14 @@ class SelfPlayNotebookTest(unittest.TestCase):
                         scope.update(OUTPUT=tmp, SEEDS=[26, 1026], GAMES=8, PAIRS=2)
             comparison = json.loads((Path(tmp) / "comparison.json").read_bytes())
             self.assertEqual([(r["seed"], r["arm"]) for r in comparison["runs"]],
-                             [(26, "control"), (26, "fixed"), (1026, "control"), (1026, "fixed")])
+                             [(26, "v2"), (26, "strategic"), (1026, "v2"), (1026, "strategic")])
             for run in comparison["runs"]:
                 path = Path(tmp) / str(run["seed"]) / run["arm"]
                 policy = scope["load_policy"](path / "policy.npz")
-                self.assertEqual(policy.avoid_full_wait, run["arm"] == "fixed")
+                self.assertTrue(policy.avoid_full_wait)
+                self.assertEqual(policy.strategic, run["arm"] == "strategic")
+                self.assertEqual(run["training"]["opponents"], dict(self=4, rush=2, counter=2)
+                                 if policy.strategic else dict(self=8, rush=0, counter=0))
                 self.assertEqual(run["evaluation"]["seed"], comparison["eval_seed"])
                 if policy.avoid_full_wait:
                     self.assertEqual(run["training"]["full_elixir_waits"], 0)
@@ -52,7 +55,7 @@ class SelfPlayNotebookTest(unittest.TestCase):
             for seeds, first_eval in [([1, 1], 100), ([1, 20], 27)]:
                 with self.assertRaises(ValueError):
                     scope["compare_seeds"](tmp, seeds, 8, 2, first_eval)
-            path = Path(tmp) / "26" / "fixed"
+            path = Path(tmp) / "26" / "strategic"
             report = json.loads((path / "metrics.json").read_bytes())
             self.assertEqual(report["training"]["games"], 8)
             self.assertGreaterEqual(report["after"]["seed"], report["seed"] + 8)

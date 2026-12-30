@@ -9,12 +9,28 @@ if HAS_TORCH:
 
     from data_pipeline.decks import HOG
     from simulator.arena import Arena, MAX_TICKS
-    from simulator.evaluate import _scripted, evaluate, replay
+    from simulator.evaluate import _defense, _scripted, evaluate, replay
     from simulator.learning import LanePolicy
 
 
 @unittest.skipUnless(HAS_TORCH, "optional self-play dependencies")
 class Matches(unittest.TestCase):
+    def test_timely_blocks_only_count_uncovered_pressure_in_the_threatened_lane(self):
+        env = Arena(8)
+        env.hands[0] = [3, 4, 6, 7]
+        env.incoming[0] = [0, 24]
+        env.guard[0] = [0, 4]
+        totals = dict(threats=0, no_defense_available=0, timely_defenses=0,
+                      exposed_pressure=0, blockable_pressure=0, blocked_pressure=0)
+        _defense(env, 0, env.legal(0), 1, totals)
+        self.assertEqual(totals["blocked_pressure"], 0)
+        _defense(env, 0, env.legal(0), 2, totals)
+        self.assertEqual(totals["blocked_pressure"], 20)
+        env.elixir[0] = 0
+        _defense(env, 0, env.legal(0), 0, totals)
+        self.assertEqual(totals, dict(threats=3, no_defense_available=1, timely_defenses=1,
+                                      exposed_pressure=60, blockable_pressure=40, blocked_pressure=20))
+
     def setUp(self):
         with torch.random.fork_rng(devices=[]):
             torch.manual_seed(42)

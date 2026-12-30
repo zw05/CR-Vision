@@ -12,26 +12,26 @@ from simulator.learning import load_policy, save_policy, train
 
 
 def run_pilot(folder, seed=26, games=512, pairs=50, *, avoid_full_wait=True, eval_seed=None,
-              replay_seed=None):
+              replay_seed=None, strategic=True):
     if type(pairs) is not int or pairs < 1:
         raise ValueError("pairs must be a positive integer")
     held_out = seed + games if eval_seed is None else eval_seed
     if held_out < seed + games and seed < held_out + pairs:
         raise ValueError("Evaluation openings overlap training")
-    initial, trained, stats = train(seed, games, avoid_full_wait)
+    initial, trained, stats = train(seed, games, avoid_full_wait, strategic)
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     checkpoint = folder / "policy.npz"
     save_policy(trained, checkpoint)
     restored = load_policy(checkpoint)
-    if restored.avoid_full_wait != avoid_full_wait:
-        raise RuntimeError("Checkpoint changed the wait rule")
+    if restored.avoid_full_wait != avoid_full_wait or restored.strategic != strategic:
+        raise RuntimeError("Checkpoint changed policy settings")
     if any(not torch.equal(a, b) for a, b in zip(trained.parameters(), restored.parameters())):
         raise RuntimeError("Checkpoint changed policy weights")
     if all(torch.equal(a, b) for a, b in zip(initial.actor.parameters(), restored.actor.parameters())):
         raise RuntimeError("Training did not update the actor")
 
-    report = dict(schema="hog-selfplay-run.v2", source="synthetic", seed=seed, deck=HOG,
+    report = dict(schema="hog-selfplay-run.v3", source="synthetic", seed=seed, deck=HOG,
                   max_ticks=MAX_TICKS, torch=torch.__version__, numpy=np.__version__,
                   training=stats, after=evaluate(initial, restored, held_out, pairs))
     if eval_seed is None:
@@ -62,10 +62,10 @@ def compare_seeds(folder, seeds, games, pairs, eval_seed):
     root = Path(folder)
     summary = dict(seeds=list(seeds), games=games, pairs=pairs, eval_seed=eval_seed, runs=[])
     for seed in seeds:
-        for arm in ("control", "fixed"):
+        for arm in ("v2", "strategic"):
             print("Training", seed, arm, flush=True)
             # Repeat the original failure separately from the fresh scorecard.
-            report = run_pilot(root / str(seed) / arm, seed, games, pairs, avoid_full_wait=arm == "fixed",
+            report = run_pilot(root / str(seed) / arm, seed, games, pairs, strategic=arm == "strategic",
                                eval_seed=eval_seed, replay_seed=538)
             training = report["training"]
             summary["runs"].append(dict(seed=seed, arm=arm, example=report["example"],

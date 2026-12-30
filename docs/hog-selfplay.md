@@ -4,6 +4,76 @@
 
 The policy learned from generated matches in a two-lane Python simulator. Both players use the [Hog 2.6 deck and costs](../data_pipeline/decks.py). No videos, imported replays, imitation weights, live game connection or API keys are involved. The dashboard still uses its own [scripted opponent](../simulator/README.md).
 
+## Kaggle Pilot 3 · elixir management and defense
+
+The new policy combines a hand-written tactical score with a correction learned by proximal policy optimization (PPO). The correction can move each play's score by up to two points. Both versions keep the same arena, rewards and full-elixir rule. **Waiting remains legal at 9 and 9.5 elixir.**
+
+- The score for spending rises as the next refill brings the meter above eight. A play that leaves less than two elixir after regeneration costs extra score unless it blocks an incoming hit.
+- Lane scores count only the pressure a card can stop this tick beyond existing guard. Attack scores account for enemy guard, pressure already in flight and whether a delayed hit can arrive before timeout. Direct damage that can finish the match gets extra weight.
+- The new training schedule uses 256 self-play games, 128 against a rush player that prioritizes damage per elixir, and 128 against a counter player that reserves three elixir and favors blocks. The rivals alternate seats. PPO uses both seats in self-play and only the learner's moves in rival games. Metrics count only those learner decisions.
+
+Version 3 compares `v2` (the previous full-elixir fix) with `strategic` (tactical scores plus mixed opponents). Both start with the same neural weights per seed. Each gets **512 games and 96 updates**, with seeds 26, 1026 and 2026. Each plays both seats on openings 20000–20049 against three opponents excluded from training. Compare the variants within this pilot. Version 2's original results used other openings. The comparison measures the combined change and cannot separate the effects of scoring and opponent variety.
+
+The pilot records waits at or above eight to catch a shift toward earlier waiting. A threat is incoming lane pressure beyond existing guard. A timely defense plays a card on that lane which blocks some of the threat before damage resolves. Blockable pressure is the most a legal card in hand could stop on that tick. These counters exclude direct damage and do not indicate whether a counterattack would have won instead.
+
+Use `run_pilot` for the new default policy. Call `train(seed, games, strategic=True)` to train it directly. The low-level `train` and `LanePolicy` defaults retain version 2 behavior for comparisons.
+
+### Pilot 3 results
+
+The private Kaggle CPU run completed all six policies with internet disabled. The budget stayed at 3,072 training games, 576 PPO updates and 1,800 scored games. Each column below covers 900 evaluation matches, including 300 against the scripted benchmark. Draws count toward the total. Opening 538 is a separate replay check excluded from scoring.
+
+| Evaluation measure | Matched v2 baseline | Strategic |
+| --- | ---: | ---: |
+| Waits at 9 or 9.5 / playable decisions in that range | 4,544 / 5,524 | 0 / 7 |
+| Waits at 8 or higher / all ticks | 8,893 / 53,925 (16.5%) | 890 / 54,630 (1.6%) |
+| Waits at 10 / playable decisions at 10 | 0 / 3,343 | Never reached 10 |
+| Longest playable wait | 18 ticks | 15 ticks |
+| All waits including forced waits | 76.2% | 77.0% |
+| Timely blocks / threats with an available block | 3,536 / 6,461 (54.7%) | 4,738 / 6,848 (69.2%) |
+| Pressure blocked / blockable pressure | 15,625 / 42,654 (36.6%) | 34,000 / 41,808 (81.3%) |
+| Threats with no affordable block | 250 / 6,711 (3.7%) | 333 / 7,181 (4.6%) |
+| Scripted wins by seed (26, 1026, 2026) | 64, 65, 46 | 100, 99, 100 |
+| Scripted wins / draws / losses | 175 / 13 / 112 | 299 / 0 / 1 |
+| Scripted win rate | 58.3% | 99.7% |
+
+Both variants won all 300 random and all 300 frozen-opponent matches. The new policy spent earlier and reached the near-full range just seven times. That sample cannot establish how reliably it chooses to spend when near full. Waiting overall increased slightly, and more threats arrived without an affordable defense. The counters do not distinguish every useful saving decision from a stall.
+
+**Limits of the benchmark.** A separate local check disabled the learned correction and played both seats on the same 50 openings. The tactical rules alone won all 100 scripted games, with a mean health advantage of 37.42. The high win rate does not establish that PPO improved the rules or predict results against humans. Before increasing the training budget, compare against the tactics-only policy and stronger unseen opponents. Investigate the 15-tick streaks and missed reserve opportunities.
+
+### Reading the Pilot 3 reports
+
+For each entry in `comparison.json`, check `training.opponents` for the mix of games. The v2 baseline trained entirely through self-play. Because the trainer excludes rival actions, the strategic models used 159,136 learner decisions across the three seeds, compared with 194,304 for v2. Both received the same number of optimizer updates.
+
+Pool counts over the three seeds before dividing. For the scripted win rate, use only `evaluation.vs_scripted`. For the timing and resource measures, sum across all three opponents. Use the maximum across matches for the longest wait streak.
+
+| Measure | Calculation from each opponent's report |
+| --- | --- |
+| Waits at 8 or higher as a share of all ticks | `waits_at_eight_or_more / ticks` |
+| Near-full wait rate | `near_full_waits / near_full_opportunities` |
+| Timely defense rate | `timely_defenses / (threats - no_defense_available)` |
+| Share of blockable pressure stopped | `blocked_pressure / blockable_pressure` |
+| Threats without an affordable defense | `no_defense_available / threats` |
+
+When the denominator is zero, report that there were no opportunities.
+
+To repeat the tactics-only check from the project root in Python, use the same installed dependencies as the tests. No training or saved checkpoint is needed.
+
+```python
+from simulator.evaluate import _play_match
+from simulator.learning import LanePolicy
+
+policy = LanePolicy(strategic=True).eval().requires_grad_(False)
+for parameter in policy.actor.parameters():
+    parameter.zero_()
+wins = margin = 0
+for seed in range(20000, 20050):
+    for seat in (0, 1):
+        match = _play_match(None, policy, seed, seat, "vs_scripted")
+        wins += int(match["winner"] == seat)
+        margin += match["hp"][seat] - match["hp"][1 - seat]
+print(wins, margin / 100)
+```
+
 ## Kaggle version 2 · full-elixir comparison
 
 The policy now removes wait from its choices at 10 elixir whenever a card is playable. The same rule applies when sampling training moves, calculating PPO probabilities and choosing the highest-scoring move during evaluation. The simulator still accepts a wait, so the control policy and opponents can play by their original rules. Below 10, waiting remains available. The rule guarantees zero waits at the cap. Timing below the cap still depends on the learned policy.
@@ -35,7 +105,7 @@ The fixed policy recorded 177 wins, 19 draws and 104 losses against the scripted
 
 During stochastic training, the control waited 38 times in 74 full-elixir decisions across both seats. The fixed policy waited zero times in 21. Greedy evaluation exposed much more stalling than sampled training. On opening 538 with training seed 26, the control reproduced the original 35–62 loss with 40 full-elixir waits. The fixed policy won 65–0 with zero full-elixir waits. Both replays were checked against the simulator.
 
-**Remaining limitation.** The fix eliminates waits at 10. Near-full waits became more common per match even though the chance of waiting when near full fell. Review the longest streaks and seed 26's scripted losses before changing when to spend below 10.
+**Version 2 limitation.** The fix eliminated waits at 10. Near-full waits became more common per match even though the chance of waiting when near full fell. This prompted the version 3 comparison.
 
 ### Changes for existing users
 
@@ -71,15 +141,15 @@ python -B -m simulator.selfplay_notebook
 
 Upload `local_data/CR-Vision-Hog-Self-Play.ipynb` to a private Kaggle notebook. Leave inputs empty, turn Internet off, use CPU and run all cells. The settings cell controls training seeds, match count, evaluation pairs, first evaluation seed and output folder. Use distinct seeds and start evaluation after all training ranges. Each run starts from scratch. The generator embeds only the deck and project source code.
 
-Kaggle writes `comparison.json` under `/kaggle/working/selfplay/`. Each entry in `runs` identifies its training seed and variant (`arm`) and includes training counts, opponent results and the opening 538 replay summary. Each seed has separate `control/` and `fixed/` folders with these files.
+Kaggle writes `comparison.json` under `/kaggle/working/selfplay/`. Each entry in `runs` identifies its training seed and variant (`arm`) and includes training counts, opponent results and the opening 538 replay summary. Each seed has separate `v2/` and `strategic/` folders with these files.
 
 | File | Contents |
 | --- | --- |
-| `policy.npz` | Actor and critic weights plus the wait rule in `hog-selfplay.v2`. Version 1 checkpoints load with original behavior. The loader disallows pickle and checks shapes, dtypes and finite weights. No optimizer state. |
-| `metrics.json` | The `hog-selfplay-run.v2` report includes training counts, losses, deck, versions, seeds, diagnostic replay summary and opponent results. |
+| `policy.npz` | Actor and critic weights plus wait and strategy flags in `hog-selfplay.v3`. Version 1 and 2 checkpoints preserve their behavior. The loader disallows pickle and checks shapes, dtypes and finite weights. No optimizer state. |
+| `metrics.json` | The `hog-selfplay-run.v3` report includes training counts by opponent, losses, deck, versions, seeds, diagnostic replay summary and opponent results. |
 | `replay.json` | Opening seed, joint actions, final health, tick count and winner. Seat 0 uses the reloaded policy. |
 
-For optional local testing, install NumPy and PyTorch in the existing virtual environment. The offline tests use temporary folders. Running `python -B -m simulator.pilot` separately will write a single fixed-policy run with before and after scores to `local_data/selfplay/`. Exact results can vary across PyTorch versions.
+For optional local testing, install NumPy and PyTorch in the existing virtual environment. The offline tests use temporary folders. Running `python -B -m simulator.pilot` separately will write a single strategic run with before and after scores to `local_data/selfplay/`. Exact results can vary across PyTorch versions.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install numpy torch
@@ -93,14 +163,14 @@ The self-play tests run under `check.py` when NumPy and PyTorch are installed.
 | Test suite | What it verifies |
 | --- | --- |
 | [Arena](../tests/evaluation/test_arena.py) | Hidden information, mirrored openings, legal moves, rotation, resource limits, damage and match endings |
-| [Learning](../tests/evaluation/test_learning.py) | Reproducible updates, legal actions, lane symmetry, wait probabilities at 9.5 and 10, forced waits, legacy checkpoints and invalid flags or weights |
-| [Matches](../tests/evaluation/test_matches.py) | Paired scoring, draws, deterministic replays, scripted decisions, full and near-full counters and playable wait streaks |
+| [Learning](../tests/evaluation/test_learning.py) | Reproducible updates, action legality, reserve and defense decisions, wait probabilities, rival action exclusion, lane symmetry, legacy checkpoints and invalid flags or weights |
+| [Matches](../tests/evaluation/test_matches.py) | Paired scoring, draws, deterministic replays, scripted decisions, timely blocks, unavailable defenses, full and near-full counters and playable wait streaks |
 | [Notebook](../tests/evaluation/test_selfplay_notebook.py) | Two paired training seeds with eight games per run, separate evaluation seeds, checkpoint flags and replay of the saved result |
 
 To inspect a saved match in the Kaggle notebook, run this cell after training. It uses only the recorded opening seed and joint actions.
 
 ```python
-match = json.loads((Path(OUTPUT) / "26" / "fixed" / "replay.json").read_text())
+match = json.loads((Path(OUTPUT) / "26" / "strategic" / "replay.json").read_text())
 arena = Arena(match["seed"])
 idle_at_cap = 0
 for a0, a1 in match["actions"]:
@@ -117,4 +187,4 @@ print("Final HP", arena.hp, "Trained player waits at full elixir", idle_at_cap)
 - Each side starts with 100 shared HP and five elixir. Regeneration adds 0.5 per tick for 48 ticks, then one per tick up to ten. Played cards go to the back of the queue. Pressure arrives one tick later. Lane defense absorbs pressure, caps at 24 and loses five unused points each tick. Direct damage bypasses defense. The match ends at zero HP or after 72 ticks. Higher remaining health wins. Equal health draws. Pending pressure at timeout expires.
 - The effects are synthetic. The arena omits tile placement, troop movement, targeting, individual towers and evolutions. One tick represents a decision opportunity with no fixed conversion to real seconds.
 - [Training](../simulator/learning.py) uses clipped PPO with one shared policy, sampled legal actions and batches of 16 games. Rewards are the difference in damage dealt and taken divided by 100, plus a terminal win bonus of one or loss penalty of one. The opposite seat receives the negative reward. Each batch gets three updates with discount 0.92, learning rate 0.005 and clipping range 0.8–1.2.
-- [The pilot](../simulator/pilot.py) checks that the actor changed and the saved weights reload exactly. [Evaluation](../simulator/evaluate.py) uses the highest-scoring legal action for each model. The random baseline can wait. Only evaluation uses the frozen and scripted opponents.
+- [The pilot](../simulator/pilot.py) checks that the actor changed and that saved weights and policy flags reload exactly. [Evaluation](../simulator/evaluate.py) uses the highest-scoring legal action for each model. The random baseline can wait. The scripted benchmark is separate from the two training rivals.

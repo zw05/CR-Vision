@@ -5,19 +5,42 @@ import numpy as np
 import torch
 from torch import nn
 
-from simulator.arena import Arena, OBS_SIZE, MAX_TICKS
+from simulator.arena import Arena, OBS_SIZE, MAX_TICKS, _COSTS, _PLAYS
 
 
 def _full_with_play(obs, mask):
     return (obs[:, 40] >= 1.0) & mask[:, 1:].any(dim=1)
 
 
+_CARD_VALUES = torch.tensor([(_COSTS[i], *play) for i, play in enumerate(_PLAYS)], dtype=torch.float32)
+
+
+def _tactics(obs, hand, board):
+    """Score visible tradeoffs in each lane, leaving PPO room to adjust the ranking."""
+    cost, pressure, block, direct = (hand @ _CARD_VALUES).unsqueeze(2).unbind(-1)
+    incoming, outgoing, guard, enemy_guard = (board[:, None] * 24).unbind(-1)
+    stopped = torch.minimum(block, (incoming - guard).relu())
+    # Outgoing pressure consumes existing guard before this play arrives.
+    attack = (pressure - (enemy_guard - outgoing - 5).relu()).relu()
+    attack = attack * (obs[:, 41, None, None] < (MAX_TICKS - 1) / MAX_TICKS)
+    elixir = obs[:, 40, None, None] * 10
+    refill = 0.5 + 0.5 * (obs[:, 41, None, None] >= 48 / MAX_TICKS)
+    # Preserve a two-elixir response when unthreatened, release it for a timely block.
+    shortage = (2 - (elixir + refill - cost)).relu() * (stopped == 0)
+    urgency = (elixir + refill - 8).relu()
+    finish = (direct >= obs[:, 43, None, None] * 100) & (direct > 0)
+    score = (0.16 * attack + 0.30 * stopped + 0.22 * direct - 0.38 * cost
+             - 1.4 * shortage + 1.7 * urgency + 8 * finish)
+    return score.flatten(1)
+
+
 class LanePolicy(nn.Module):
-    def __init__(self, avoid_full_wait=True):
+    def __init__(self, avoid_full_wait=True, strategic=False):
         super().__init__()
-        if type(avoid_full_wait) is not bool:
-            raise ValueError("avoid_full_wait must be a boolean")
+        if type(avoid_full_wait) is not bool or type(strategic) is not bool:
+            raise ValueError("Policy settings must be boolean")
         self.avoid_full_wait = avoid_full_wait
+        self.strategic = strategic
         self.actor = nn.Sequential(nn.Linear(36, 32), nn.Tanh(), nn.Linear(32, 1))
         self.critic = nn.Sequential(nn.Linear(24, 32), nn.Tanh(), nn.Linear(32, 1))
 
@@ -31,6 +54,8 @@ class LanePolicy(nn.Module):
                               hand[:, :, None, :].expand(-1, -1, 2, -1),
                               board[:, None, :, :].expand(-1, 4, -1, -1)), dim=-1)
         scores = self.actor(features).reshape(-1, 8)
+        if self.strategic:
+            scores = _tactics(obs, hand, board) + 2 * torch.tanh(scores / 2)
         # Apply the same wait constraint to sampling, PPO ratios and greedy play.
         wait = scores.new_zeros(len(scores))
         if self.avoid_full_wait:
@@ -48,9 +73,43 @@ def pick(model, obs, mask):
     return int(model(x, legal)[0].argmax())
 
 
+def _rival(obs, legal, style):
+    """Two training opponents. Both see only their own perspective."""
+    hand = obs[:32].reshape(4, 8).argmax(1)
+    threat = (obs[44:46] - obs[48:50]) * 24
+    best, move = 0, 0
+    for action in range(1, 9):
+        if not legal[action]:
+            continue
+        slot, lane = divmod(action - 1, 2)
+        card = hand[slot]
+        pressure, block, direct = _PLAYS[card]
+        attack = max(0, pressure - obs[50 + lane] * 24) + direct
+        if style == "rush":
+            score = 1 + attack / _COSTS[card]
+        else:
+            saved = min(block, max(0, threat[lane]))
+            score = 3 * saved + attack - _COSTS[card]
+            if not saved and obs[40] * 10 - _COSTS[card] < 3:
+                continue
+        if score > best:
+            best, move = score, action
+    return move
+
+
 @torch.no_grad()
 def _selfplay(model, seeds, stats):
     arenas = [Arena(i) for i in seeds]
+    learners = np.ones((len(arenas), 2), dtype=bool)
+    rivals = {}
+    for i in range(len(arenas)):
+        style = "self"
+        if model.strategic and i % 4 >= 2:
+            style = "rush" if i % 4 == 2 else "counter"
+            seat = (i // 4) % 2
+            learners[i, seat] = False
+            rivals[i] = (seat, style)
+        stats["opponents"][style] += 1
     shape = (MAX_TICKS, len(arenas), 2)
     states = np.zeros((*shape, OBS_SIZE), np.float32)
     masks = np.zeros((*shape, 9), bool)
@@ -64,11 +123,15 @@ def _selfplay(model, seeds, stats):
             for seat in range(2):
                 states[t, i, seat] = arenas[i].observe(seat)
                 masks[t, i, seat] = arenas[i].legal(seat)
-        x = torch.from_numpy(states[t, live].reshape(-1, OBS_SIZE))
-        legal = torch.from_numpy(masks[t, live].reshape(-1, 9))
+        ids, seats = np.nonzero(learners & masks[t, :, :, 0])
+        x = torch.from_numpy(states[t, ids, seats])
+        legal = torch.from_numpy(masks[t, ids, seats])
         logits, _ = model(x, legal)
-        actions[t, live] = torch.multinomial(logits.softmax(1), 1).reshape(-1, 2).numpy()
+        actions[t, ids, seats] = torch.multinomial(logits.softmax(1), 1).flatten().numpy()
         for i in live:
+            if i in rivals:
+                seat, style = rivals[i]
+                actions[t, i, seat] = _rival(states[t, i, seat], masks[t, i, seat], style)
             reward = arenas[i].step(*actions[t, i].tolist())
             rewards[t, i] = (reward, -reward)
     for env in arenas:
@@ -79,23 +142,26 @@ def _selfplay(model, seeds, stats):
     # Padded steps after an early finish have zero reward and no legal actions.
     for t in reversed(range(MAX_TICKS - 1)):
         rewards[t] += stats["gamma"] * rewards[t+1]
-    valid = masks[..., 0]
+    # PPO ratios are valid only for actions sampled by this policy.
+    valid = masks[..., 0] & learners
     return tuple(torch.from_numpy(arr[valid]) for arr in (states, masks, actions, rewards))
 
 
-def train(seed, games, avoid_full_wait=True):
+def train(seed, games, avoid_full_wait=True, strategic=False):
     """Clipped PPO, one synchronous policy for both seats; seeds [seed, seed+games)."""
     if type(games) is not int or games < 1 or type(seed) is not int or seed < 0:
         raise ValueError("Expected positive game count and nonnegative seed")
     torch.set_num_threads(1)
     torch.manual_seed(seed)
-    model = LanePolicy(avoid_full_wait)
+    model = LanePolicy(avoid_full_wait, strategic)
     initial = deepcopy(model).eval().requires_grad_(False)
     # Keep the frozen opponent identical between paired training runs.
     initial.avoid_full_wait = False
+    initial.strategic = False
     optimizer = torch.optim.Adam(model.parameters(), lr=0.005)
     stats = dict(games=games, gamma=0.92, wins_0=0, wins_1=0, draws=0, losses=[],
-                 avoid_full_wait=avoid_full_wait, full_elixir_opportunities=0, full_elixir_waits=0)
+                 avoid_full_wait=avoid_full_wait, full_elixir_opportunities=0, full_elixir_waits=0,
+                 strategic=strategic, opponents=dict(self=0, rush=0, counter=0))
     counts = np.zeros(9, np.int64)
     for start in range(seed, seed + games, 16):
         seeds = range(start, min(start + 16, seed + games))
@@ -129,7 +195,8 @@ def train(seed, games, avoid_full_wait=True):
 
 
 def save_policy(model, path):
-    np.savez_compressed(path, schema="hog-selfplay.v2", avoid_full_wait=model.avoid_full_wait,
+    np.savez_compressed(path, schema="hog-selfplay.v3", avoid_full_wait=model.avoid_full_wait,
+                        strategic=model.strategic,
                         **{k: v.detach().cpu().numpy() for k, v in model.state_dict().items()})
 
 
@@ -138,11 +205,13 @@ def load_policy(path):
         schema = data["schema"].item()
         if schema == "hog-selfplay.v1":
             model = LanePolicy(avoid_full_wait=False)
-        elif schema == "hog-selfplay.v2":
-            flag = data.get("avoid_full_wait")
-            if flag is None or flag.shape != () or flag.dtype != np.bool_:
-                raise ValueError("Invalid avoid_full_wait setting")
-            model = LanePolicy(flag.item())
+        elif schema in ("hog-selfplay.v2", "hog-selfplay.v3"):
+            def flag(name):
+                value = data.get(name)
+                if value is None or value.shape != () or value.dtype != np.bool_:
+                    raise ValueError(f"Invalid {name} setting")
+                return value.item()
+            model = LanePolicy(flag("avoid_full_wait"), schema == "hog-selfplay.v3" and flag("strategic"))
         else:
             raise ValueError("Unknown self-play checkpoint")
         state = {}
