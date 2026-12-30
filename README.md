@@ -7,8 +7,9 @@ CR-Vision studies how players choose **what to play, where to place it and when 
 - [Milestone 1 · Multi-deck gameplay review and Kaggle training](https://github.com/zw05/CR-Vision/milestone/1)
 - [Milestone 2 · Computer vision for multi-deck gameplay](https://github.com/zw05/CR-Vision/milestone/2) · Synthetic video checks pass. [Real-match validation](vision/README.md#validate-on-real-matches) is pending.
 - [Milestone 3 · Hog 2.6 pretraining on Kaggle](https://github.com/zw05/CR-Vision/milestone/3) · [Version 2 results and setup](docs/hog-pretraining.md) · [Source permission audit](docs/pretraining-sources.md)
+- [Milestone 4 · Hog 2.6 self-play simulator](https://github.com/zw05/CR-Vision/milestone/4) · [Kaggle pilot, benchmarks and replay analysis](docs/hog-selfplay.md)
 
-The dashboard runs human and scripted matches and saves opt-in gameplay recordings locally. [Vision Studio](vision/README.md) scans saved videos for visible cards, elixir and likely plays after calibration. Review the proposed actions, then [prepare confirmed examples for Kaggle](data_pipeline/KAGGLE.md). The first model predicts card choice. History models and learned arena play remain future work.
+The dashboard runs human and scripted matches and saves opt-in gameplay recordings locally. [Vision Studio](vision/README.md) scans saved videos for visible cards, elixir and likely plays after calibration. Review the proposed actions, then [prepare confirmed examples for Kaggle](data_pipeline/KAGGLE.md). A separate [Hog 2.6 self-play pilot](docs/hog-selfplay.md) trains a policy from scratch in a synthetic two-lane arena. The dashboard opponent remains scripted.
 
 ## Quick start
 
@@ -31,6 +32,7 @@ To start collecting footage, choose the deck, open one match and click **Save lo
 | Prepare a recording for training | [Calibrate, scan and review](vision/README.md) |
 | Build a dataset and train the first classifier | [Kaggle guide](data_pipeline/KAGGLE.md) · [Starter notebook](kaggle/card_choice.ipynb) |
 | Keep new videos and replay data off this PC | [Private Kaggle workflow](docs/hog-pretraining.md) |
+| Train and evaluate without gameplay data | [Hog 2.6 self-play on Kaggle](docs/hog-selfplay.md) |
 | Reproduce the demo or test browser behavior | [Practice engine](simulator/README.md) · [Browser checks](web/QA.md) |
 | Check data provenance and usage restrictions | [Source audit](research/audit/audit.md) |
 
@@ -51,7 +53,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -B -m evaluation.benchmark
 ```
 
-`check.py` runs the smoke test, all unit suites and both imports, validates 44 rows and compares ordered results with the extracted examples when present. The video and notebook tests skip when their respective dependencies are absent. Browser checks are separate. The benchmark writes `local_data/metrics.json` using only [synthetic decisions](evaluation/synthetic.json).
+`check.py` runs the smoke test, all unit suites and both imports, validates 44 rows and compares ordered results with the extracted examples when present. The video and notebook tests skip when their respective dependencies are absent. Install PyTorch to include the [self-play training tests](docs/hog-selfplay.md). Browser checks are separate. The benchmark writes `local_data/metrics.json` using only [synthetic decisions](evaluation/synthetic.json).
 
 Follow the [labeling guide](vision/README.md) to pair a player marker with a frame. The importer always leaves training eligibility false. The demo uses one labeled snapshot per fabricated match. The [fixed manifest](evaluation/splits.json) assigns whole matches before observations are built. Known player and duplicate IDs must stay together. Keep m10 and m11 locked for future testing.
 
@@ -142,9 +144,9 @@ flowchart TD
 
 The comparison tests whether memory improves card choice, timing and placement. Report each measure only when the replay contains reliable labels.
 
-### Planned self-play and model viewer
+### Self-play and the planned model viewer
 
-Practice matches have their own rules and card names. Keep their logs separate from human examples. An imitation model can initialize a practice agent only after its observations and actions have a tested mapping.
+The [self-play pilot](docs/hog-selfplay.md) trains one policy on both sides of a Python arena and uses frozen opponents during evaluation. The diagram below shows the longer-term plan for opponent snapshots and a viewer. The browser practice engine has its own rules and card names. Keep its logs separate from human examples. An imitation model needs a tested mapping of observations and actions before it can initialize a practice agent.
 
 ```mermaid
 flowchart TD

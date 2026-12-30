@@ -1,5 +1,7 @@
 # CR-Vision practice engine regression checks
 
+For the separate Python training environment, see [Hog 2.6 self-play and Kaggle results](../docs/hog-selfplay.md). The checks below cover the browser engine.
+
 Run from the repository root with Node.js. No packages are required. Verified with Node 22.14.0.
 
 ```sh
