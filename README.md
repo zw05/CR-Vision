@@ -7,7 +7,9 @@ CR-Vision studies how players choose **what to play, where to place it and when 
 - [Milestone 1 · Multi-deck gameplay review and Kaggle training](https://github.com/zw05/CR-Vision/milestone/1)
 - [Milestone 2 · Computer vision for multi-deck gameplay](https://github.com/zw05/CR-Vision/milestone/2) · Synthetic video checks pass. [Real-match validation](vision/README.md#validate-on-real-matches) is pending.
 - [Milestone 3 · Hog 2.6 pretraining on Kaggle](https://github.com/zw05/CR-Vision/milestone/3) · [Version 2 results and setup](docs/hog-pretraining.md) · [Source permission audit](docs/pretraining-sources.md)
-- [Milestone 4 · Hog 2.6 self-play simulator](https://github.com/zw05/CR-Vision/milestone/4) · [Pilot 3 training](docs/hog-selfplay.md#pilot-3-results) · [Pilot 4 evaluation](docs/hog-pilot4.md#kaggle-results) · [Pilot 5 results](docs/hog-pilot5.md#kaggle-results) · [Pilot 6 reward experiment](docs/hog-pilot6.md#kaggle-results) · Against two unfamiliar simulated opponents, tactical rules scored 30.63%, Pilot 5 PPO 27.75% and revised PPO 29.25%. Draws count half. The revised reward remains optional.
+- [Milestone 4 · Hog 2.6 self-play simulator](https://github.com/zw05/CR-Vision/milestone/4) · [Pilot 3 training](docs/hog-selfplay.md#pilot-3-results) · [Pilot 4 evaluation](docs/hog-pilot4.md#kaggle-results) · [Pilot 5 results](docs/hog-pilot5.md#kaggle-results) · [Pilot 6 reward experiment](docs/hog-pilot6.md#kaggle-results) · [Pilot 7 selective defense](docs/hog-pilot7.md#kaggle-results)
+
+In Pilot 7, selective defense raised PPO's score against Siege and Blitz from 73.04% to 80.13%. The tactical rules scored 76.75%. Draws count half. The lead over the rules needs confirmation on fresh opponents.
 
 The dashboard runs human and scripted matches and saves opt-in gameplay recordings locally. [Vision Studio](vision/README.md) scans saved videos for visible cards, elixir and likely plays after calibration. Review the proposed actions, then [prepare confirmed examples for Kaggle](data_pipeline/KAGGLE.md). A separate [Hog 2.6 self-play pilot](docs/hog-selfplay.md) trains a policy from scratch in a synthetic two-lane arena. The dashboard opponent remains scripted.
 
@@ -36,6 +38,7 @@ To start collecting footage, choose the deck, open one match and click **Save lo
 | Measure what PPO adds to tactical rules | [Pilot 4 paired evaluation](docs/hog-pilot4.md) |
 | Investigate seed 2026 and train against frozen opponents | [Pilot 5 diagnosis and training](docs/hog-pilot5.md) |
 | Replay PPO decisions and test a new reward against unfamiliar opponents | [Pilot 6 reward experiment](docs/hog-pilot6.md) |
+| Compare selective defense and high-elixir spending on frozen checkpoints | [Pilot 7 evaluation](docs/hog-pilot7.md) |
 | Reproduce the demo or test browser behavior | [Practice engine](simulator/README.md) · [Browser checks](web/QA.md) |
 | Check data provenance and usage restrictions | [Source audit](research/audit/audit.md) |
 

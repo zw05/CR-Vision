@@ -1,5 +1,7 @@
 # Pilot 6 · What does PPO change?
 
+[Pilot 7](hog-pilot7.md) follows up with separate tests of selective defense and high-elixir spending against Siege, Blitz and the four familiar opponents.
+
 [Pilot 5](hog-pilot5.md) found that efficient tactical rules outscored those same rules with a learned PPO adjustment by 5.54 percentage points against Economist and Adaptive. Pilot 6 replays the decisions behind that gap, changes the training reward and tests transfer to two new opponents in the synthetic two-lane simulator.
 
 ## Kaggle results

@@ -7,7 +7,15 @@ from simulator.challengers import CHALLENGERS
 from simulator.evaluate import _defense
 
 
-def _diagnostic_leg(policy, opening, seat, opponent, counts, cards):
+_TIMING_FIELDS = (
+    "ticks", "waits", "waits_at_eight_or_more", "opportunities_at_eight_or_more",
+    "near_full_waits", "near_full_opportunities", "full_elixir_waits", "full_elixir_opportunities",
+    "threats", "defense_opportunities", "timely_defenses", "exposed_pressure",
+    "blockable_pressure", "missed_blockable_pressure",
+)
+
+
+def _diagnostic_leg(policy, opening, seat, opponent, counts, cards, timing):
     arena = Arena(opening)
     foe = 1 - seat
     start = arena.elixir[seat]
@@ -18,14 +26,24 @@ def _diagnostic_leg(policy, opening, seat, opponent, counts, cards):
         move = policy(arena.observe(seat), legal)
         reply = opponent(arena.observe(foe), arena.legal(foe))
         _defense(arena, seat, legal, move, counts)
-        counts["low_reserve_ticks"] += arena.elixir[seat] < 2
+        elixir = arena.elixir[seat]
+        counts["low_reserve_ticks"] += elixir < 2
+        if elixir >= 8 and any(legal[1:]):
+            counts["waits_at_eight_or_more"] += int(not move)
+            if timing:
+                counts["opportunities_at_eight_or_more"] += 1
+                if elixir == 10:
+                    counts["full_elixir_opportunities"] += 1
+                    counts["full_elixir_waits"] += int(not move)
+                elif elixir >= 9:
+                    counts["near_full_opportunities"] += 1
+                    counts["near_full_waits"] += int(not move)
         if move:
             card = arena.hands[seat][(move - 1) // 2]
             spent += _COSTS[card]
             cards[card] += 1
         else:
             counts["waits"] += 1
-            counts["waits_at_eight_or_more"] += arena.elixir[seat] >= 8
         actions = (reply, move) if seat else (move, reply)
         arena.step(*actions)
 
@@ -41,8 +59,8 @@ def _diagnostic_leg(policy, opening, seat, opponent, counts, cards):
     counts["overflow_elixir"] += start + refill - spent - arena.elixir[seat]
 
 
-def diagnose(policy, seed, pairs, *, opponent="economist"):
-    """Play both seats per opening. Efficiency ratios pool actual HP changes and spend."""
+def diagnose(policy, seed, pairs, *, opponent="economist", timing=False):
+    """Play both seats. Optional timing counts use pre-action elixir and affordable defenses."""
     if type(seed) is not int or seed < 0 or type(pairs) is not int or pairs < 1:
         raise ValueError("Expected a nonnegative seed and positive integer pairs")
     factory = opponent if callable(opponent) else CHALLENGERS.get(opponent)
@@ -53,9 +71,12 @@ def diagnose(policy, seed, pairs, *, opponent="economist"):
     cards = [0] * len(HOG)
     openings = []
     for opening in range(seed, seed + pairs):
-        counts = Counter()
+        counts = Counter(dict.fromkeys(_TIMING_FIELDS, 0)) if timing else Counter()
         for seat in (0, 1):
-            _diagnostic_leg(policy, opening, seat, factory(), counts, cards)
+            _diagnostic_leg(policy, opening, seat, factory(), counts, cards, timing)
+        if timing:
+            counts["defense_opportunities"] = counts["threats"] - counts["no_defense_available"]
+            counts["missed_blockable_pressure"] = counts["blockable_pressure"] - counts["blocked_pressure"]
         totals.update(counts)
         openings.append(dict(seed=opening, score=(counts["wins"] + counts["draws"] / 2) / 2,
                              win_rate=counts["wins"] / 2,
@@ -63,6 +84,8 @@ def diagnose(policy, seed, pairs, *, opponent="economist"):
                              elixir_spent=counts["elixir_spent"], damage_dealt=counts["damage_dealt"],
                              damage_taken=counts["damage_taken"], blocked_pressure=counts["blocked_pressure"],
                              no_defense_available=counts["no_defense_available"]))
+        if timing:
+            openings[-1].update({key: counts[key] for key in _TIMING_FIELDS})
 
     games = 2 * pairs
     spent = totals["elixir_spent"]
