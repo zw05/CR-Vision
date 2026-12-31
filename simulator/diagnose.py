@@ -45,7 +45,8 @@ def diagnose(policy, seed, pairs, *, opponent="economist"):
     """Play both seats per opening. Efficiency ratios pool actual HP changes and spend."""
     if type(seed) is not int or seed < 0 or type(pairs) is not int or pairs < 1:
         raise ValueError("Expected a nonnegative seed and positive integer pairs")
-    if opponent not in CHALLENGERS:
+    factory = opponent if callable(opponent) else CHALLENGERS.get(opponent)
+    if factory is None:
         raise ValueError("Unknown diagnostic opponent")
     totals = Counter(waits=0, waits_at_eight_or_more=0, threats=0, no_defense_available=0,
                      timely_defenses=0, exposed_pressure=0, blockable_pressure=0, blocked_pressure=0)
@@ -54,7 +55,7 @@ def diagnose(policy, seed, pairs, *, opponent="economist"):
     for opening in range(seed, seed + pairs):
         counts = Counter()
         for seat in (0, 1):
-            _diagnostic_leg(policy, opening, seat, CHALLENGERS[opponent](), counts, cards)
+            _diagnostic_leg(policy, opening, seat, factory(), counts, cards)
         totals.update(counts)
         openings.append(dict(seed=opening, score=(counts["wins"] + counts["draws"] / 2) / 2,
                              win_rate=counts["wins"] / 2,

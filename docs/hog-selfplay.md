@@ -2,6 +2,8 @@
 
 [Pilot 4](hog-pilot4.md) tests what the learned correction adds to the tactical rules. [Pilot 5](hog-pilot5.md) reuses the same three Pilot 3 strategic checkpoints as frozen training opponents and investigates seed 2026's spending decisions.
 
+[Pilot 6](hog-pilot6.md) replays disagreements between PPO and the efficient rules, then tests a revised reward against Punish and Cascade. The gain against the new opponents was inconclusive and performance against familiar opponents fell. The original reward remains the default.
+
 [Milestone 4](https://github.com/zw05/CR-Vision/milestone/4) adds an offline match engine, a trainer that learns by playing both sides, repeatable opponent benchmarks and a [portable Kaggle notebook generator](../simulator/selfplay_notebook.py). The existing [real-replay pilot](pretraining-sources.md#il_replay_1115--pilot-on-hold) remains on hold.
 
 The policy learned from generated matches in a two-lane Python simulator. Both players use the [Hog 2.6 deck and costs](../data_pipeline/decks.py). No videos, imported replays, imitation weights, live game connection or API keys are involved. The dashboard still uses its own [scripted opponent](../simulator/README.md).

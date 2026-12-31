@@ -103,9 +103,27 @@ def _rival(obs, legal, style):
     return move
 
 
+_HP_WEIGHT = 0.2
+
+
+def _public_progress(arena):
+    """Seat zero's public potential while live, actual payoff once finished."""
+    left, right = arena.hp
+    if arena.done:
+        # Pending attacks expire at timeout or lethal. Never pay for unused pressure.
+        return (left > right) - (left < right) + _HP_WEIGHT * (left - right) / 100
+
+    def projected_hp(side):
+        lanes = zip(arena.incoming[side], arena.guard[side])
+        return max(0, arena.hp[side] - sum(max(0, hit - block) for hit, block in lanes))
+
+    return (projected_hp(0) - projected_hp(1)) / 100
+
+
 @torch.no_grad()
 def _selfplay(model, seeds, stats, frozen=None):
     arenas = [Arena(i) for i in seeds]
+    progress = [_public_progress(env) for env in arenas] if stats.get("revised_reward") else None
     learners = np.ones((len(arenas), 2), dtype=bool)
     rivals = {}
     pool = sorted(frozen) if frozen else []
@@ -153,6 +171,12 @@ def _selfplay(model, seeds, stats, frozen=None):
                 actions[t, i, seat] = (_rival(obs, mask, opponent) if isinstance(opponent, str)
                                        else pick(opponent, obs, mask))
             reward = arenas[i].step(*actions[t, i].tolist())
+            if progress is not None:
+                # With gamma=1 these differences telescope. The live potential only
+                # shifts the Monte Carlo baseline. Discount and terminal payoff set the objective.
+                current = _public_progress(arenas[i])
+                reward = current - progress[i]
+                progress[i] = current
             rewards[t, i] = (reward, -reward)
     for env in arenas:
         if not env.done:
@@ -167,10 +191,13 @@ def _selfplay(model, seeds, stats, frozen=None):
     return tuple(torch.from_numpy(arr[valid]) for arr in (states, masks, actions, rewards))
 
 
-def train(seed, games, avoid_full_wait=True, strategic=False, *, frozen=None, efficient=False):
+def train(seed, games, avoid_full_wait=True, strategic=False, *, frozen=None, efficient=False,
+          revised_reward=False):
     """Clipped PPO on learner actions only. Optional frozen maps training seeds to rival models."""
     if type(games) is not int or games < 1 or type(seed) is not int or seed < 0:
         raise ValueError("Expected positive game count and nonnegative seed")
+    if type(revised_reward) is not bool:
+        raise ValueError("revised_reward must be boolean")
     if frozen is not None and (not strategic or not isinstance(frozen, dict) or not frozen or any(
             type(k) is not int or k < 0 or not isinstance(v, LanePolicy) for k, v in frozen.items())):
         raise ValueError("Frozen training requires strategic=True and a nonempty seed-to-policy mapping")
@@ -186,6 +213,10 @@ def train(seed, games, avoid_full_wait=True, strategic=False, *, frozen=None, ef
     stats = dict(games=games, gamma=0.92, wins_0=0, wins_1=0, draws=0, losses=[],
                  avoid_full_wait=avoid_full_wait, full_elixir_opportunities=0, full_elixir_waits=0,
                  strategic=strategic, opponents=dict(self=0, rush=0, counter=0))
+    if revised_reward:
+        stats.update(gamma=1.0, revised_reward=True, reward_config=dict(
+            terminal="win_sign + hp_weight * hp_difference / 100", hp_weight=_HP_WEIGHT,
+            potential="projected_hp_difference_after_uncovered_pressure / 100"))
     if efficient:
         stats["efficient"] = True
     if frozen:

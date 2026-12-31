@@ -1,5 +1,7 @@
 # Pilot 5 · Elixir efficiency and frozen opponents
 
+[Pilot 6](hog-pilot6.md) follows up on the gap between the efficient rules and PPO with decision replays, a revised reward and two unfamiliar evaluation opponents.
+
 Pilot 5 investigates the [Pilot 4 regression](hog-pilot4.md#variation-across-trained-models) and tests a new spending policy at the existing budget. All games use the synthetic Hog 2.6 simulator. The dashboard, arena rules, legal moves and combat rewards are unchanged.
 
 ## Kaggle results
