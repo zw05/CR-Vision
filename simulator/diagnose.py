@@ -1,0 +1,74 @@
+"""Resource and defense accounting against held-out challengers."""
+from collections import Counter
+
+from data_pipeline.decks import HOG
+from simulator.arena import Arena, _COSTS
+from simulator.challengers import CHALLENGERS
+from simulator.evaluate import _defense
+
+
+def _diagnostic_leg(policy, opening, seat, opponent, counts, cards):
+    arena = Arena(opening)
+    foe = 1 - seat
+    start = arena.elixir[seat]
+    own_hp, enemy_hp = arena.hp[seat], arena.hp[foe]
+    spent = 0
+    while not arena.done:
+        legal = arena.legal(seat)
+        move = policy(arena.observe(seat), legal)
+        reply = opponent(arena.observe(foe), arena.legal(foe))
+        _defense(arena, seat, legal, move, counts)
+        counts["low_reserve_ticks"] += arena.elixir[seat] < 2
+        if move:
+            card = arena.hands[seat][(move - 1) // 2]
+            spent += _COSTS[card]
+            cards[card] += 1
+        else:
+            counts["waits"] += 1
+            counts["waits_at_eight_or_more"] += arena.elixir[seat] >= 8
+        actions = (reply, move) if seat else (move, reply)
+        arena.step(*actions)
+
+    counts["wins"] += arena.winner == seat
+    counts["draws"] += arena.winner == -1
+    counts["ticks"] += arena.tick
+    counts["damage_dealt"] += enemy_hp - arena.hp[foe]
+    counts["damage_taken"] += own_hp - arena.hp[seat]
+    counts["elixir_spent"] += spent
+    counts["unused_elixir"] += arena.elixir[seat]
+    # The arena credits regeneration even on the terminal tick.
+    refill = min(arena.tick, 48) * 0.5 + max(0, arena.tick - 48)
+    counts["overflow_elixir"] += start + refill - spent - arena.elixir[seat]
+
+
+def diagnose(policy, seed, pairs, *, opponent="economist"):
+    """Play both seats per opening. Efficiency ratios pool actual HP changes and spend."""
+    if type(seed) is not int or seed < 0 or type(pairs) is not int or pairs < 1:
+        raise ValueError("Expected a nonnegative seed and positive integer pairs")
+    if opponent not in CHALLENGERS:
+        raise ValueError("Unknown diagnostic opponent")
+    totals = Counter(waits=0, waits_at_eight_or_more=0, threats=0, no_defense_available=0,
+                     timely_defenses=0, exposed_pressure=0, blockable_pressure=0, blocked_pressure=0)
+    cards = [0] * len(HOG)
+    openings = []
+    for opening in range(seed, seed + pairs):
+        counts = Counter()
+        for seat in (0, 1):
+            _diagnostic_leg(policy, opening, seat, CHALLENGERS[opponent](), counts, cards)
+        totals.update(counts)
+        openings.append(dict(seed=opening, score=(counts["wins"] + counts["draws"] / 2) / 2,
+                             win_rate=counts["wins"] / 2,
+                             mean_hp_diff=(counts["damage_dealt"] - counts["damage_taken"]) / 2,
+                             elixir_spent=counts["elixir_spent"], damage_dealt=counts["damage_dealt"],
+                             damage_taken=counts["damage_taken"], blocked_pressure=counts["blocked_pressure"],
+                             no_defense_available=counts["no_defense_available"]))
+
+    games = 2 * pairs
+    spent = totals["elixir_spent"]
+    return dict(totals, seed=seed, pairs=pairs, games=games,
+                losses=games - totals["wins"] - totals["draws"],
+                score=(totals["wins"] + totals["draws"] / 2) / games, win_rate=totals["wins"] / games,
+                mean_hp_diff=(totals["damage_dealt"] - totals["damage_taken"]) / games,
+                damage_per_elixir=totals["damage_dealt"] / spent if spent else None,
+                blocked_per_elixir=totals["blocked_pressure"] / spent if spent else None,
+                cards=dict(zip(HOG, cards)), openings=openings)

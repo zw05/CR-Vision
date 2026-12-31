@@ -7,7 +7,7 @@ CR-Vision studies how players choose **what to play, where to place it and when 
 - [Milestone 1 · Multi-deck gameplay review and Kaggle training](https://github.com/zw05/CR-Vision/milestone/1)
 - [Milestone 2 · Computer vision for multi-deck gameplay](https://github.com/zw05/CR-Vision/milestone/2) · Synthetic video checks pass. [Real-match validation](vision/README.md#validate-on-real-matches) is pending.
 - [Milestone 3 · Hog 2.6 pretraining on Kaggle](https://github.com/zw05/CR-Vision/milestone/3) · [Version 2 results and setup](docs/hog-pretraining.md) · [Source permission audit](docs/pretraining-sources.md)
-- [Milestone 4 · Hog 2.6 self-play simulator](https://github.com/zw05/CR-Vision/milestone/4) · [Pilot 3 training](docs/hog-selfplay.md#pilot-3-results) · [Pilot 4 evaluation](docs/hog-pilot4.md#kaggle-results) · Enabling the learned correction raised average match score by 13.1 percentage points against two new simulator opponents. Most of the gain came against Adaptive.
+- [Milestone 4 · Hog 2.6 self-play simulator](https://github.com/zw05/CR-Vision/milestone/4) · [Pilot 3 training](docs/hog-selfplay.md#pilot-3-results) · [Pilot 4 evaluation](docs/hog-pilot4.md#kaggle-results) · [Pilot 5 results](docs/hog-pilot5.md#kaggle-results) · The new elixir rules scored 86.88% alone, 81.33% with PPO and 80.13% with PPO trained against frozen opponents. Draws count half.
 
 The dashboard runs human and scripted matches and saves opt-in gameplay recordings locally. [Vision Studio](vision/README.md) scans saved videos for visible cards, elixir and likely plays after calibration. Review the proposed actions, then [prepare confirmed examples for Kaggle](data_pipeline/KAGGLE.md). A separate [Hog 2.6 self-play pilot](docs/hog-selfplay.md) trains a policy from scratch in a synthetic two-lane arena. The dashboard opponent remains scripted.
 
@@ -34,6 +34,7 @@ To start collecting footage, choose the deck, open one match and click **Save lo
 | Keep new videos and replay data off this PC | [Private Kaggle workflow](docs/hog-pretraining.md) |
 | Train and evaluate without gameplay data | [Hog 2.6 self-play on Kaggle](docs/hog-selfplay.md) |
 | Measure what PPO adds to tactical rules | [Pilot 4 paired evaluation](docs/hog-pilot4.md) |
+| Investigate seed 2026 and train against frozen opponents | [Pilot 5 diagnosis and training](docs/hog-pilot5.md) |
 | Reproduce the demo or test browser behavior | [Practice engine](simulator/README.md) · [Browser checks](web/QA.md) |
 | Check data provenance and usage restrictions | [Source audit](research/audit/audit.md) |
 
@@ -147,7 +148,7 @@ The comparison tests whether memory improves card choice, timing and placement. 
 
 ### Self-play and the planned model viewer
 
-The [self-play pilot](docs/hog-selfplay.md) combines hand-written tactical scores with a learned adjustment. Each strategic policy plays 256 self-play matches, 128 against an aggressive opponent and 128 against a defensive opponent. Evaluation uses separate opponents and openings. The diagram below shows the longer-term plan for opponent snapshots and a viewer. The browser practice engine has its own rules and card names. Keep its logs separate from human examples. An imitation model needs a tested mapping of observations and actions before it can initialize a practice agent.
+The [self-play pilot](docs/hog-selfplay.md) combines hand-written tactical scores with a learned adjustment. [Pilot 5](docs/hog-pilot5.md#training-design) replaces a quarter of the training schedule with matches against saved Pilot 3 policies and compares both schedules on fresh openings. The diagram below shows how checkpoints fit into the planned viewer. The browser practice engine has its own rules and card names. Keep its logs separate from human examples. An imitation model needs a tested mapping of observations and actions before it can initialize a practice agent.
 
 ```mermaid
 flowchart TD

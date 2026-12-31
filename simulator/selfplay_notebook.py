@@ -37,7 +37,7 @@ def notebook(intro, settings, modules, run):
 def build():
     settings = ('SEEDS = [26, 1026, 2026]\nGAMES, PAIRS, EVAL_SEED = 512, 50, 20000\n'
                 'OUTPUT = "/kaggle/working/selfplay"\n')
-    return notebook(INTRO, settings, ("arena", "learning", "evaluate", "pilot"), RUN)
+    return notebook(INTRO, settings, ("arena", "efficiency", "learning", "evaluate", "pilot"), RUN)
 
 
 if __name__ == "__main__":

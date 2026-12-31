@@ -1,5 +1,7 @@
 # Pilot 4 · Measuring the contribution of PPO
 
+[Pilot 5](hog-pilot5.md) follows up on the Economist regression with controlled replays, efficiency scoring and frozen-opponent training.
+
 The [Pilot 3 policy](hog-selfplay.md#pilot-3-results) uses proximal policy optimization (PPO) to learn an adjustment to hand-written tactical scores. [Milestone 4](https://github.com/zw05/CR-Vision/milestone/4) now includes a test of how much that adjustment changes match outcomes in the synthetic two-lane arena. Pilot 4 reused the saved models without training, tuning, gameplay imports or changes to the arena.
 
 ## Kaggle results

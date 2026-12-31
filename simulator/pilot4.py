@@ -37,9 +37,8 @@ def summarize_pairs(rows):
     return result
 
 
-def run_pilot4(inputs, output, seed=40000, pairs=100):
-    if type(seed) is not int or seed < 40000 or type(pairs) is not int or pairs < 1:
-        raise ValueError("Use fresh openings starting at 40000 or higher and a positive pair count")
+def load_pilot3(inputs):
+    """Load the same private strategic opponents for evaluation and frozen training."""
     manifests = list(Path(inputs).rglob("selfplay/comparison.json"))
     if len(manifests) != 1:
         raise ValueError("Attach only the private Pilot 3 notebook output with selfplay/comparison.json")
@@ -53,10 +52,18 @@ def run_pilot4(inputs, output, seed=40000, pairs=100):
     for s in PILOT_SEEDS:
         path = manifest.parent / str(s) / "strategic" / "policy.npz"
         models[s] = load_policy(path)
+        if not models[s].strategic or not models[s].avoid_full_wait or models[s].efficient:
+            raise ValueError("Expected an original strategic Pilot 3 checkpoint")
         hashes[s] = hashlib.sha256(path.read_bytes()).hexdigest()
     if len(set(hashes.values())) != len(PILOT_SEEDS):
         raise ValueError("Expected three different checkpoints")
+    return models, hashes
 
+
+def run_pilot4(inputs, output, seed=40000, pairs=100):
+    if type(seed) is not int or seed < 40000 or type(pairs) is not int or pairs < 1:
+        raise ValueError("Use fresh openings starting at 40000 or higher and a positive pair count")
+    models, hashes = load_pilot3(inputs)
     matches = []
     for index, s in enumerate(PILOT_SEEDS):
         rules = partial(pick, rules_only(models[s]))

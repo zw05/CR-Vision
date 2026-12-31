@@ -1,6 +1,6 @@
 # Hog 2.6 self-play simulator
 
-[Pilot 4](hog-pilot4.md) reuses the three Pilot 3 strategic checkpoints to test what the learned correction adds to the tactical rules.
+[Pilot 4](hog-pilot4.md) tests what the learned correction adds to the tactical rules. [Pilot 5](hog-pilot5.md) reuses the same three Pilot 3 strategic checkpoints as frozen training opponents and investigates seed 2026's spending decisions.
 
 [Milestone 4](https://github.com/zw05/CR-Vision/milestone/4) adds an offline match engine, a trainer that learns by playing both sides, repeatable opponent benchmarks and a [portable Kaggle notebook generator](../simulator/selfplay_notebook.py). The existing [real-replay pilot](pretraining-sources.md#il_replay_1115--pilot-on-hold) remains on hold.
 

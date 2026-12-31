@@ -6,6 +6,7 @@ import torch
 from torch import nn
 
 from simulator.arena import Arena, OBS_SIZE, MAX_TICKS, _COSTS, _PLAYS
+from simulator.efficiency import efficiency_adjustment
 
 
 def _full_with_play(obs, mask):
@@ -35,12 +36,15 @@ def _tactics(obs, hand, board):
 
 
 class LanePolicy(nn.Module):
-    def __init__(self, avoid_full_wait=True, strategic=False):
+    def __init__(self, avoid_full_wait=True, strategic=False, efficient=False):
         super().__init__()
-        if type(avoid_full_wait) is not bool or type(strategic) is not bool:
+        if any(type(v) is not bool for v in (avoid_full_wait, strategic, efficient)):
             raise ValueError("Policy settings must be boolean")
+        if efficient and not strategic:
+            raise ValueError("Efficiency scoring requires a strategic policy")
         self.avoid_full_wait = avoid_full_wait
         self.strategic = strategic
+        self.efficient = efficient
         self.actor = nn.Sequential(nn.Linear(36, 32), nn.Tanh(), nn.Linear(32, 1))
         self.critic = nn.Sequential(nn.Linear(24, 32), nn.Tanh(), nn.Linear(32, 1))
 
@@ -56,6 +60,8 @@ class LanePolicy(nn.Module):
         scores = self.actor(features).reshape(-1, 8)
         if self.strategic:
             scores = _tactics(obs, hand, board) + 2 * torch.tanh(scores / 2)
+        if self.efficient:
+            scores = scores + efficiency_adjustment(obs, hand, board)
         # Apply the same wait constraint to sampling, PPO ratios and greedy play.
         wait = scores.new_zeros(len(scores))
         if self.avoid_full_wait:
@@ -98,15 +104,27 @@ def _rival(obs, legal, style):
 
 
 @torch.no_grad()
-def _selfplay(model, seeds, stats):
+def _selfplay(model, seeds, stats, frozen=None):
     arenas = [Arena(i) for i in seeds]
     learners = np.ones((len(arenas), 2), dtype=bool)
     rivals = {}
+    pool = sorted(frozen) if frozen else []
     for i in range(len(arenas)):
+        # Every fourth game uses a checkpoint. The rest keep the original 2:1:1 mix.
+        if pool and i % 4 == 3:
+            cycle, index = divmod(stats["opponents"]["frozen"], len(pool))
+            key = pool[index]
+            seat = (cycle + index) % 2
+            learners[i, seat] = False
+            rivals[i] = seat, frozen[key]
+            stats["opponents"]["frozen"] += 1
+            stats["frozen_seats"][str(key)][seat] += 1
+            continue
+        slot = i - i // 4 if pool else i
         style = "self"
-        if model.strategic and i % 4 >= 2:
-            style = "rush" if i % 4 == 2 else "counter"
-            seat = (i // 4) % 2
+        if model.strategic and slot % 4 >= 2:
+            style = "rush" if slot % 4 == 2 else "counter"
+            seat = (stats["opponents"][style] if pool else slot // 4) % 2
             learners[i, seat] = False
             rivals[i] = (seat, style)
         stats["opponents"][style] += 1
@@ -130,8 +148,10 @@ def _selfplay(model, seeds, stats):
         actions[t, ids, seats] = torch.multinomial(logits.softmax(1), 1).flatten().numpy()
         for i in live:
             if i in rivals:
-                seat, style = rivals[i]
-                actions[t, i, seat] = _rival(states[t, i, seat], masks[t, i, seat], style)
+                seat, opponent = rivals[i]
+                obs, mask = states[t, i, seat], masks[t, i, seat]
+                actions[t, i, seat] = (_rival(obs, mask, opponent) if isinstance(opponent, str)
+                                       else pick(opponent, obs, mask))
             reward = arenas[i].step(*actions[t, i].tolist())
             rewards[t, i] = (reward, -reward)
     for env in arenas:
@@ -147,25 +167,34 @@ def _selfplay(model, seeds, stats):
     return tuple(torch.from_numpy(arr[valid]) for arr in (states, masks, actions, rewards))
 
 
-def train(seed, games, avoid_full_wait=True, strategic=False):
-    """Clipped PPO, one synchronous policy for both seats; seeds [seed, seed+games)."""
+def train(seed, games, avoid_full_wait=True, strategic=False, *, frozen=None, efficient=False):
+    """Clipped PPO on learner actions only. Optional frozen maps training seeds to rival models."""
     if type(games) is not int or games < 1 or type(seed) is not int or seed < 0:
         raise ValueError("Expected positive game count and nonnegative seed")
+    if frozen is not None and (not strategic or not isinstance(frozen, dict) or not frozen or any(
+            type(k) is not int or k < 0 or not isinstance(v, LanePolicy) for k, v in frozen.items())):
+        raise ValueError("Frozen training requires strategic=True and a nonempty seed-to-policy mapping")
     torch.set_num_threads(1)
     torch.manual_seed(seed)
-    model = LanePolicy(avoid_full_wait, strategic)
+    model = LanePolicy(avoid_full_wait, strategic, efficient)
     initial = deepcopy(model).eval().requires_grad_(False)
     # Keep the frozen opponent identical between paired training runs.
     initial.avoid_full_wait = False
     initial.strategic = False
+    initial.efficient = False
     optimizer = torch.optim.Adam(model.parameters(), lr=0.005)
     stats = dict(games=games, gamma=0.92, wins_0=0, wins_1=0, draws=0, losses=[],
                  avoid_full_wait=avoid_full_wait, full_elixir_opportunities=0, full_elixir_waits=0,
                  strategic=strategic, opponents=dict(self=0, rush=0, counter=0))
+    if efficient:
+        stats["efficient"] = True
+    if frozen:
+        stats["opponents"]["frozen"] = 0
+        stats["frozen_seats"] = {str(k): [0, 0] for k in frozen}
     counts = np.zeros(9, np.int64)
     for start in range(seed, seed + games, 16):
         seeds = range(start, min(start + 16, seed + games))
-        x, masks, actions, returns = _selfplay(model, seeds, stats)
+        x, masks, actions, returns = _selfplay(model, seeds, stats, frozen)
         full = _full_with_play(x, masks)
         stats["full_elixir_opportunities"] += int(full.sum())
         stats["full_elixir_waits"] += int((full & (actions == 0)).sum())
@@ -195,8 +224,10 @@ def train(seed, games, avoid_full_wait=True, strategic=False):
 
 
 def save_policy(model, path):
-    np.savez_compressed(path, schema="hog-selfplay.v3", avoid_full_wait=model.avoid_full_wait,
-                        strategic=model.strategic,
+    flags = dict(schema="hog-selfplay.v3", avoid_full_wait=model.avoid_full_wait, strategic=model.strategic)
+    if model.efficient:
+        flags.update(schema="hog-selfplay.v4", efficient=True)
+    np.savez_compressed(path, **flags,
                         **{k: v.detach().cpu().numpy() for k, v in model.state_dict().items()})
 
 
@@ -205,13 +236,14 @@ def load_policy(path):
         schema = data["schema"].item()
         if schema == "hog-selfplay.v1":
             model = LanePolicy(avoid_full_wait=False)
-        elif schema in ("hog-selfplay.v2", "hog-selfplay.v3"):
+        elif schema in ("hog-selfplay.v2", "hog-selfplay.v3", "hog-selfplay.v4"):
             def flag(name):
                 value = data.get(name)
                 if value is None or value.shape != () or value.dtype != np.bool_:
                     raise ValueError(f"Invalid {name} setting")
                 return value.item()
-            model = LanePolicy(flag("avoid_full_wait"), schema == "hog-selfplay.v3" and flag("strategic"))
+            model = LanePolicy(flag("avoid_full_wait"), schema != "hog-selfplay.v2" and flag("strategic"),
+                               schema == "hog-selfplay.v4" and flag("efficient"))
         else:
             raise ValueError("Unknown self-play checkpoint")
         state = {}

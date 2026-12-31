@@ -22,7 +22,7 @@ for label, item in {"primary": report["primary"], **report["by_opponent"]}.items
 
 
 def build():
-    return notebook(INTRO, SETTINGS, ("arena", "learning", "challengers", "paired", "pilot4"), RUN)
+    return notebook(INTRO, SETTINGS, ("arena", "efficiency", "learning", "challengers", "paired", "pilot4"), RUN)
 
 
 if __name__ == "__main__":
